@@ -5,11 +5,25 @@
  * This means auth wiring happens once, not per-component.
  */
 
-const rawApiBase = import.meta.env.VITE_API_URL || "http://localhost:8000";
-const API_BASE =
-  rawApiBase.startsWith("http://") || rawApiBase.startsWith("https://")
-    ? rawApiBase
-    : `https://${rawApiBase}`;
+const getApiBase = () => {
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl && envUrl !== "http://localhost:8000") {
+    return envUrl.startsWith("http://") || envUrl.startsWith("https://")
+      ? envUrl
+      : `https://${envUrl}`;
+  }
+  // When deployed on the web where VITE_API_URL wasn't baked in
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname !== "localhost" &&
+    window.location.hostname !== "127.0.0.1"
+  ) {
+    return "https://job-tracker-api-ea85.onrender.com";
+  }
+  return "http://localhost:8000";
+};
+
+const API_BASE = getApiBase();
 
 /**
  * Make an authenticated API call.

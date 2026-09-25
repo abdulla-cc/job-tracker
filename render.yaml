@@ -53,10 +53,7 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        fromService:
-          type: web
-          name: job-tracker-api
-          property: host
+        value: https://job-tracker-api-ea85.onrender.com
 
 # ------------------------------------------------------------------------------
 # 3. Managed PostgreSQL Database (Render Free Tier)
