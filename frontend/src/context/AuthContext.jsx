@@ -43,7 +43,7 @@ export function AuthProvider({ children }) {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRegister(email, password);
+      await apiRegister(email, password);
       // Auto-login after successful registration
       return await login(email, password);
     } catch (err) {

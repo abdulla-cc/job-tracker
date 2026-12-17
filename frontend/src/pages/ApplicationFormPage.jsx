@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import ApplicationCard from "../components/ApplicationCard";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
-import { Eye, Sparkles, Building2, Briefcase, ExternalLink, Calendar, Lightbulb, Clock, UserCheck } from "lucide-react";
+import { Eye, Sparkles, Lightbulb, Clock, UserCheck } from "lucide-react";
 import "./ApplicationFormPage.css";
 
 export default function ApplicationFormPage() {
