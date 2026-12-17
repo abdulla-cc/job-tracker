@@ -1,25 +1,15 @@
-from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-import models  # noqa: F401 - registers tables on SQLModel.metadata
-from database import create_db_and_tables
 from routers import ai, applications, auth, cv
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    create_db_and_tables()
-    yield
 
 
 app = FastAPI(
     title="Job Tracker API",
     description="Track job applications, with AI-assisted job-description analysis.",
     version="0.1.0",
-    lifespan=lifespan,
 )
 
 # Configurable CORS origins (comma-separated, e.g. "http://localhost:5173,https://my-site.onrender.com")

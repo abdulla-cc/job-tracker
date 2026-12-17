@@ -64,6 +64,7 @@ cd backend
 python -m venv venv
 source venv/Scripts/activate      # Git Bash on Windows; macOS/Linux: source venv/bin/activate
 pip install -r requirements-dev.txt   # app + test dependencies
+python migrate.py                     # create/upgrade the database schema
 uvicorn main:app --reload
 ```
 *API runs at `http://127.0.0.1:8000`. Interactive docs at `/docs`.*
@@ -107,6 +108,7 @@ The suite covers CRUD, input validation, authentication, per-user data isolation
 - **UI Components** utilize `framer-motion` for complex animations like the moving border beams, which react dynamically to application statuses (e.g., green for 'Offer', warm brown for 'Interviewing').
 - **Multi-stage Docker builds** compile React assets in a Node environment, then transfer the lightweight static files to an alpine Nginx web server (~25MB) with SPA fallback routing.
 - **Passwords are hashed with Argon2id**, never stored or logged in plaintext.
+- **Schema changes go through Alembic migrations** (`backend/migrations/`). `migrate.py` runs before the API starts on every deploy; if a migration fails, the new version never starts. Databases created before Alembic are stamped at the baseline revision, so existing data is untouched. To add a change: edit `models.py`, then `alembic revision --autogenerate -m "describe it"`, review the file, and commit it.
 
 ## 🗺 Roadmap
 
