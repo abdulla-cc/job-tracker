@@ -25,6 +25,43 @@ const getApiBase = () => {
 
 const API_BASE = getApiBase();
 
+// Free Render instances sleep when idle; the first request can fail or take ~1 min.
+const WAKE_HINT =
+  "The server may be waking up after being idle (up to a minute). Please try again shortly.";
+
+/** fetch() that turns a network failure into a readable error. */
+async function request(endpoint, options) {
+  try {
+    return await fetch(`${API_BASE}${endpoint}`, options);
+  } catch {
+    throw new Error(`Could not reach the server. ${WAKE_HINT}`);
+  }
+}
+
+/** Parse a response body as JSON, or return null if it is empty or not JSON
+ * (e.g. an HTML error page from the host during a cold start). */
+async function readBody(response) {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Build a readable message from a failed response. */
+function errorMessage(response, data, fallback) {
+  const detail = data?.detail;
+  // FastAPI validation errors (422) send a list of {loc, msg} objects
+  if (Array.isArray(detail)) {
+    return detail.map((d) => d.msg).join("; ");
+  }
+  if (typeof detail === "string") return detail;
+  if ([502, 503, 504].includes(response.status)) return WAKE_HINT;
+  return `${fallback} (HTTP ${response.status})`;
+}
+
 /**
  * Make an authenticated API call.
  *
@@ -45,10 +82,7 @@ export async function api(endpoint, options = {}) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  const response = await request(endpoint, { ...options, headers });
 
   // Handle 401 — token expired or invalid
   if (response.status === 401) {
@@ -65,11 +99,11 @@ export async function api(endpoint, options = {}) {
     return null;
   }
 
-  const data = await response.json();
+  const data = await readBody(response);
 
   // Throw on non-2xx responses so components can catch errors
   if (!response.ok) {
-    const error = new Error(data.detail || "Something went wrong");
+    const error = new Error(errorMessage(response, data, "Something went wrong"));
     error.status = response.status;
     error.data = data;
     throw error;
@@ -86,34 +120,32 @@ export async function login(email, password) {
   formData.append("username", email);  // OAuth2 spec: email goes in "username"
   formData.append("password", password);
 
-  const response = await fetch(`${API_BASE}/auth/login`, {
+  const response = await request("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: formData.toString(),
   });
 
+  const data = await readBody(response);
   if (!response.ok) {
-    const data = await response.json();
-    throw new Error(data.detail || "Login failed");
+    throw new Error(errorMessage(response, data, "Login failed"));
   }
-
-  return response.json();
+  return data;
 }
 
 /**
  * Register helper — sends JSON.
  */
 export async function register(email, password) {
-  const response = await fetch(`${API_BASE}/auth/register`, {
+  const response = await request("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
 
+  const data = await readBody(response);
   if (!response.ok) {
-    const data = await response.json();
-    throw new Error(data.detail || "Registration failed");
+    throw new Error(errorMessage(response, data, "Registration failed"));
   }
-
-  return response.json();
+  return data;
 }
