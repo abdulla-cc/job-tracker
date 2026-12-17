@@ -1,12 +1,14 @@
 # Job Application Tracker
 
+[![CI](https://github.com/abdulla-cc/job-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulla-cc/job-tracker/actions/workflows/ci.yml)
+
 A full-stack, AI-powered app for tracking job applications and tailoring CVs. Built while job-hunting as a final-year CS (AI) student. 
 
 **Status:** All Phases (1 through 5) complete! The app features a fully working React frontend, secure FastAPI backend, Groq-powered AI analysis, and complete Docker containerization with Render deployment automation.
 
 ## 🔗 Live Links
 
-- **🌐 Live Web App**: https://job-tracker-web-ckxo.onrender.com*
+- **🌐 Live Web App**: [https://job-tracker-web-ckxo.onrender.com](https://job-tracker-web-ckxo.onrender.com) (free hosting: the first request after idle can take up to a minute)
 - **⚡ Interactive API Docs**: [https://job-tracker-api-ea85.onrender.com/docs](https://job-tracker-api-ea85.onrender.com/docs)
 - **🩺 API Health Check**: [https://job-tracker-api-ea85.onrender.com/health](https://job-tracker-api-ea85.onrender.com/health)
 
@@ -24,7 +26,7 @@ A full-stack, AI-powered app for tracking job applications and tailoring CVs. Bu
 |---|---|---|
 | **API** | FastAPI | Type-driven validation, auto-generated OpenAPI docs |
 | **ORM** | SQLModel | Models and API schemas in one type system; Postgres-ready |
-| **DB** | SQLite / PostgreSQL | Zero-config SQLite for dev/Docker; seamlessly swappable to Postgres for production |
+| **DB** | SQLite / PostgreSQL (Supabase) | Zero-config SQLite for dev/Docker; PostgreSQL in production |
 | **Auth** | JWT + Argon2 | Stateless API, memory-hard password hashing |
 | **AI** | Groq (GPT-OSS 20B, configurable via `GROQ_MODEL`) | Fast inference for job-description analysis |
 | **Frontend** | React 19 + Vite | Fast, modern component rendering |
@@ -60,8 +62,8 @@ docker compose up --build
 ```bash
 cd backend
 python -m venv venv
-source venv/Scripts/activate      # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+source venv/Scripts/activate      # Git Bash on Windows; macOS/Linux: source venv/bin/activate
+pip install -r requirements-dev.txt   # app + test dependencies
 uvicorn main:app --reload
 ```
 *API runs at `http://127.0.0.1:8000`. Interactive docs at `/docs`.*
@@ -83,16 +85,21 @@ This repository includes a [`render.yaml`](render.yaml) Blueprint that configure
 3. Connect your repository. Render will automatically configure:
    - The FastAPI web service with auto-generated JWT secrets.
    - The React static site with SPA routing and automatic API URL injection.
-   - A free managed PostgreSQL database (via SQLModel).
-4. Set your `GROQ_API_KEY` under the backend environment variables in Render.
+4. In the backend's environment variables, set:
+   - `GROQ_API_KEY`: your Groq API key.
+   - `DATABASE_URL`: a PostgreSQL connection string. Production uses [Supabase](https://supabase.com) (Session pooler URI, which works over IPv4). Special characters in the password must be URL-encoded, e.g. `@` → `%40`.
+
+> Render's free PostgreSQL databases expire after 30 days, so the database is hosted on Supabase instead. Supabase pauses free projects after a period of inactivity; resume them from the Supabase dashboard.
 
 ## 🧪 Tests
 
 ```bash
-cd backend && pytest -v
+cd backend
+pip install -r requirements-dev.txt
+pytest -v
 ```
 
-**53 tests** covering CRUD, authentication, and AI services using an in-memory SQLite database via FastAPI's dependency-override mechanism. Tests never touch your development database.
+The suite covers CRUD, input validation, authentication, per-user data isolation and the AI service (with the Groq client mocked), using an in-memory SQLite database via FastAPI's dependency overrides. Tests never touch your development database, and CI runs them on every push.
 
 ## 🏗 Design Notes
 
