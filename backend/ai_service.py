@@ -18,22 +18,6 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 # Which Groq-hosted model to call. Override with the GROQ_MODEL env var.
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
-# --- Candidate profile (hardcoded for now; could become a DB field later) ---
-CANDIDATE_PROFILE = {
-    "name": "Abdullah",
-    "education": "BSc Computer Science (AI), Multimedia University, Melaka, Malaysia. GPA 3.4, Dean's List. Graduating ~March 2027.",
-    "skills": [
-        "Python", "FastAPI", "SQLModel", "SQLite", "SQL",
-        "REST APIs", "JWT authentication", "pytest",
-        "RAG pipelines", "semantic chunking", "vector databases",
-        "Groq / Llama 3.3 70B", "Docker", "Git",
-    ],
-    "experience": [
-        "Research Agent — Agentic RAG System: full RAG pipeline (arXiv API, PDF extraction, embeddings, Chroma, retrieval), agentic query decomposition + critic, FastAPI service with validation/logging/retry, 16 pytest tests, Dockerized, deployed on Render.",
-    ],
-    "positioning": "Entry-level AI/ML Engineer or Backend Engineer. Strong Python + API skills. Real deployment experience. Learning React (not yet on CV).",
-}
-
 SYSTEM_PROMPT = """You are a senior career advisor AI. Given a candidate profile and a job description, produce a structured JSON analysis.
 
 Return ONLY valid JSON — no markdown fences, no explanation text before or after.
@@ -59,14 +43,14 @@ Rules:
 _JSON_BLOCK_RE = re.compile(r"\{.*\}", re.DOTALL)
 
 
-def analyze(job_description: str) -> dict:
-    """Analyze a job description against the candidate profile.
+def analyze(job_description: str, candidate_cv: dict) -> dict:
+    """Analyze a job description against the candidate's saved CV.
 
     Returns the structured analysis dict on success.
     On any failure, returns a structured error dict — never raises.
     """
     user_message = (
-        f"## Candidate Profile\n{json.dumps(CANDIDATE_PROFILE, indent=2)}\n\n"
+        f"## Candidate Profile\n{json.dumps(candidate_cv, indent=2)}\n\n"
         f"## Job Description\n{job_description}"
     )
 

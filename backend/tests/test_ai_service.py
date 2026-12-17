@@ -135,6 +135,9 @@ class TestParseJsonResponse:
 
 # --- analyze() with mocked Groq ---
 
+# Minimal CV passed to analyze(); the endpoint builds this from the saved CV
+SAMPLE_CV = {"full_name": "Test User", "skills": ["Python", "FastAPI"], "experience": [], "projects": []}
+
 
 class TestAnalyzeMocked:
     """Integration-style tests that mock the Groq API call."""
@@ -157,7 +160,7 @@ class TestAnalyzeMocked:
         })
         mock_client.chat.completions.create.return_value = self._mock_groq_response(valid)
 
-        result = analyze("Looking for a Python developer with FastAPI experience.")
+        result = analyze("Looking for a Python developer with FastAPI experience.", SAMPLE_CV)
 
         assert result["fit_score"] == 70
         assert "Python" in result["requirements"]
@@ -168,7 +171,7 @@ class TestAnalyzeMocked:
     def test_groq_api_error_returns_error_dict(self, mock_client):
         mock_client.chat.completions.create.side_effect = Exception("Rate limit exceeded")
 
-        result = analyze("Some job description that is long enough to pass validation.")
+        result = analyze("Some job description that is long enough to pass validation.", SAMPLE_CV)
 
         assert result["error"] == "groq_api_error"
         assert "Rate limit exceeded" in result["detail"]
@@ -179,7 +182,7 @@ class TestAnalyzeMocked:
             "Sure! Here's the analysis:\n{not valid json\n"
         )
 
-        result = analyze("Another job description for testing purposes here.")
+        result = analyze("Another job description for testing purposes here.", SAMPLE_CV)
 
         assert result["error"] == "analysis_unavailable"
         assert result["raw_response"] is not None
@@ -190,7 +193,7 @@ class TestAnalyzeMocked:
         wrong = json.dumps({"answer": "yes", "score": 99})
         mock_client.chat.completions.create.return_value = self._mock_groq_response(wrong)
 
-        result = analyze("Job description that is long enough to pass the min length check.")
+        result = analyze("Job description that is long enough to pass the min length check.", SAMPLE_CV)
 
         assert result["error"] == "analysis_unavailable"
 
@@ -202,6 +205,6 @@ class TestAnalyzeMocked:
         mock_response.choices[0].message.content = None
         mock_client.chat.completions.create.return_value = mock_response
 
-        result = analyze("Job description text that is definitely long enough to pass.")
+        result = analyze("Job description text that is definitely long enough to pass.", SAMPLE_CV)
 
         assert result["error"] == "analysis_unavailable"

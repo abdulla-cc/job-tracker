@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
+import json
 import os
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -79,6 +80,35 @@ def get_application_or_404(
             detail=f"Application {application_id} not found",
         )
     return application
+
+
+def load_cv_for_ai(user: User, session: Session) -> dict:
+    """Load the user's saved CV as a dict for the AI prompts.
+
+    400 if they haven't saved one, or if a stored JSON field doesn't parse
+    (older rows could hold invalid JSON; better a clear message than a 500).
+    """
+    cv = session.exec(select(BaseCV).where(BaseCV.user_id == user.id)).first()
+    if cv is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Save your CV on the My CV page first. The AI compares the job against it.",
+        )
+    try:
+        return {
+            "full_name": cv.full_name,
+            "email": cv.email,
+            "phone": cv.phone,
+            "education": json.loads(cv.education),
+            "skills": json.loads(cv.skills),
+            "experience": json.loads(cv.experience),
+            "projects": json.loads(cv.projects),
+        }
+    except json.JSONDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your saved CV could not be read. Please re-save it on the My CV page.",
+        )
 
 
 @app.get("/health")
@@ -170,14 +200,15 @@ def delete_application(
 def analyze_job_description(
     payload: AnalyzeRequest,
     user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
-    """Analyze a job description against the candidate profile.
+    """Analyze a job description against the logged-in user's saved CV.
 
-    Protected -- only logged-in users can use the AI feature.
     Returns structured JSON: requirements, fit_score, reasoning, and
     suggested bullets to emphasize.
     """
-    result = analyze_jd(payload.job_description)
+    cv = load_cv_for_ai(user, session)
+    result = analyze_jd(payload.job_description, cv)
 
     # If the AI service returned an error, surface it as a 422 or 503
     if "error" in result:
@@ -259,27 +290,7 @@ def tailor_cv_endpoint(
     Loads the user's stored CV, sends it + the JD to the LLM,
     and returns a rewritten version optimized for that role.
     """
-    # Load the user's base CV
-    cv = session.exec(
-        select(BaseCV).where(BaseCV.user_id == user.id)
-    ).first()
-    if cv is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Save your base CV first with POST /cv before tailoring.",
-        )
-
-    # Parse the JSON string fields into Python objects
-    import json as _json
-    base_cv_dict = {
-        "full_name": cv.full_name,
-        "email": cv.email,
-        "phone": cv.phone,
-        "education": _json.loads(cv.education),
-        "skills": _json.loads(cv.skills),
-        "experience": _json.loads(cv.experience),
-        "projects": _json.loads(cv.projects),
-    }
+    base_cv_dict = load_cv_for_ai(user, session)
 
     # Call the AI
     result = tailor_cv(base_cv_dict, payload.job_description)
