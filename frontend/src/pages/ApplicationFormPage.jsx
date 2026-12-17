@@ -132,8 +132,8 @@ export default function ApplicationFormPage() {
         <form className="application-form" onSubmit={handleSubmit}>
           <div className="form-row-2">
             <div className="form-group">
-              <label className="label">Company *</label>
-              <input
+              <label className="label" htmlFor="app-company">Company *</label>
+              <input id="app-company"
                 className="input"
                 value={form.company}
                 onChange={(e) => handleChange("company", e.target.value)}
@@ -142,8 +142,8 @@ export default function ApplicationFormPage() {
               />
             </div>
             <div className="form-group">
-              <label className="label">Role *</label>
-              <input
+              <label className="label" htmlFor="app-role">Role *</label>
+              <input id="app-role"
                 className="input"
                 value={form.role}
                 onChange={(e) => handleChange("role", e.target.value)}
@@ -155,8 +155,8 @@ export default function ApplicationFormPage() {
 
           <div className="form-row-3">
             <div className="form-group">
-              <label className="label">Status</label>
-              <select
+              <label className="label" htmlFor="app-status">Status</label>
+              <select id="app-status"
                 className="input"
                 value={form.status}
                 onChange={(e) => handleChange("status", e.target.value)}
@@ -169,8 +169,8 @@ export default function ApplicationFormPage() {
               </select>
             </div>
             <div className="form-group">
-              <label className="label">Date Applied</label>
-              <input
+              <label className="label" htmlFor="app-date">Date Applied</label>
+              <input id="app-date"
                 className="input"
                 type="date"
                 value={form.date_applied}
@@ -178,8 +178,8 @@ export default function ApplicationFormPage() {
               />
             </div>
             <div className="form-group">
-              <label className="label">Job Link</label>
-              <input
+              <label className="label" htmlFor="app-link">Job Link</label>
+              <input id="app-link"
                 className="input"
                 type="url"
                 value={form.job_link}
@@ -190,8 +190,8 @@ export default function ApplicationFormPage() {
           </div>
 
           <div className="form-group">
-            <label className="label">Job Description</label>
-            <textarea
+            <label className="label" htmlFor="app-jd">Job Description</label>
+            <textarea id="app-jd"
               className="input"
               value={form.job_description}
               onChange={(e) => handleChange("job_description", e.target.value)}
@@ -201,8 +201,8 @@ export default function ApplicationFormPage() {
           </div>
 
           <div className="form-group">
-            <label className="label">Notes</label>
-            <textarea
+            <label className="label" htmlFor="app-notes">Notes</label>
+            <textarea id="app-notes"
               className="input"
               value={form.notes}
               onChange={(e) => handleChange("notes", e.target.value)}

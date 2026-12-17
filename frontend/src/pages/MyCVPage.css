@@ -55,7 +55,7 @@
   gap: 6px;
   padding: 4px 10px;
   background: #ede5de;
-  color: #8B5E3C;
+  color: #7a5235;
   border-radius: 20px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -450,6 +450,7 @@
 }
 
 .cv-bullets-label {
+  margin: 0;
   font-size: 0.775rem;
   font-weight: 600;
   color: var(--text-secondary);

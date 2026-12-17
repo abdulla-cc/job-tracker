@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Honour the OS "reduce motion" setting. Spinners keep turning: they show work is in progress. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.cv-spinner):not(.analyze-spinner):not(.auth-spinner),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @theme {
   --color-background: #f5f0eb;
   --color-foreground: #1a1a1a;
@@ -43,7 +55,7 @@
   --column-header-bg: #ffffff;
   --text-primary: #1a1a1a;
   --text-secondary: #666666;
-  --text-muted: #999999;
+  --text-muted: #6b6b6b; /* 4.7:1 on the page background (WCAG AA) */
   --accent-brown: #8B5E3C;
   --accent-brown-hover: #7a5235;
   --accent-green: #4CAF50;

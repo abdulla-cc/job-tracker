@@ -9,6 +9,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
 import {
   DndContext,
   DragOverlay,
@@ -125,6 +126,8 @@ function DraggableCard({ application, actions }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: application.id,
     data: { status: application.status, title },
+    // A group, not a button: the card contains its own buttons (menu, Tailor)
+    attributes: { role: "group" },
   });
 
   return (
@@ -149,6 +152,7 @@ export default function BoardPage() {
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [query, setQuery] = useState("");
+  const reduceMotion = useReducedMotion();
   // Total on the server; more than we loaded means the board is truncated
   const [serverTotal, setServerTotal] = useState(0);
 
@@ -324,7 +328,7 @@ export default function BoardPage() {
             })}
           </div>
 
-          <DragOverlay>
+          <DragOverlay dropAnimation={reduceMotion ? null : undefined}>
             {activeApplication ? (
               <div className="drag-overlay-card">
                 <ApplicationCard application={activeApplication} isPreview />
