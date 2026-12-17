@@ -4,9 +4,12 @@ from sqlmodel import SQLModel, create_engine, Session
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///job_tracker.db")
 
-# Render/Heroku compatibility: SQLAlchemy requires postgresql:// instead of postgres://
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+# Pin the psycopg2 driver explicitly. SQLAlchemy 2.1 maps a bare postgresql://
+# to psycopg (v3), which isn't installed. Also handles Heroku-style postgres://.
+for prefix in ("postgres://", "postgresql://"):
+    if DATABASE_URL.startswith(prefix):
+        DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len(prefix):]
+        break
 
 # SQLite-specific configuration
 connect_args = {}
