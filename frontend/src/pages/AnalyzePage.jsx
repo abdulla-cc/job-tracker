@@ -9,7 +9,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { AIAssistantCard } from "@/components/ui/ai-assistant-card";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
-import { Target, Sparkles, CheckCircle2, ListChecks } from "lucide-react";
+import { Target, Sparkles, ListChecks } from "lucide-react";
 import "./AnalyzePage.css";
 
 export default function AnalyzePage() {
@@ -74,7 +74,7 @@ export default function AnalyzePage() {
               <div className="analyze-spinner" />
               <p className="analyze-loading-title">Analyzing Job Description...</p>
               <p className="analyze-loading-subtitle">
-                Extracting core requirements and scoring fit via Llama 3.1
+                Extracting core requirements and scoring fit with AI
               </p>
             </div>
           )}

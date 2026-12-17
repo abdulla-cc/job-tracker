@@ -1,12 +1,14 @@
-fastapi
-uvicorn[standard]
-sqlmodel
-pytest
-httpx
-pwdlib[argon2]
-pydantic[email]
-pyjwt
-python-dotenv
-python-multipart
-groq
-psycopg2-binary
+# Production dependencies, pinned to exact versions so a deploy never pulls
+# a breaking upgrade (SQLAlchemy 2.1 changing the default Postgres driver
+# took the API down). Upgrade deliberately: bump, run tests, then deploy.
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+sqlmodel==0.0.51
+SQLAlchemy==2.1.10
+psycopg2-binary==2.9.13
+pydantic[email]==2.14.4
+pwdlib[argon2]==0.4.2
+pyjwt==2.15.1
+python-dotenv==1.2.4
+python-multipart==0.0.36
+groq==1.7.0

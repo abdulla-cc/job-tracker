@@ -15,6 +15,9 @@ load_dotenv()
 
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
+# Which Groq-hosted model to call. Override with the GROQ_MODEL env var.
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+
 # --- Candidate profile (hardcoded for now; could become a DB field later) ---
 CANDIDATE_PROFILE = {
     "name": "Abdullah",
@@ -69,7 +72,7 @@ def analyze(job_description: str) -> dict:
 
     try:
         response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
+            model=MODEL,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_message},
@@ -198,7 +201,7 @@ def tailor_cv(base_cv: dict, job_description: str) -> dict:
 
     try:
         response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
+            model=MODEL,
             messages=[
                 {"role": "system", "content": TAILOR_SYSTEM_PROMPT},
                 {"role": "user", "content": user_message},

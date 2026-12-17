@@ -65,8 +65,8 @@ const SAMPLE_PROFILE = {
       title: "Full-Stack AI Developer",
       company: "Job Application Tracker",
       bullets: [
-        "Engineered an automated job tracker with FastAPI, SQLite, and SQLModel with 53 passing automated tests",
-        "Integrated Groq Llama 3.1 70B inference engine for real-time JD parsing and CV tailoring",
+        "Engineered an automated job tracker with FastAPI, SQLite, and SQLModel backed by an automated pytest suite",
+        "Integrated a Groq-hosted LLM (GPT-OSS 20B) for job-description analysis and CV tailoring",
         "Crafted a responsive React 19 Kanban board frontend styled with Tailwind CSS v4 and Framer Motion"
       ]
     }
@@ -840,7 +840,7 @@ export default function MyCVPage() {
                             onChange={(e) =>
                               handleProjectBulletChange(projIdx, bulletIdx, e.target.value)
                             }
-                            placeholder="e.g. Integrated Groq Llama 3.1 70B for real-time resume adaptation"
+                            placeholder="e.g. Integrated a Groq-hosted LLM for CV tailoring"
                           />
                           {(proj.bullets || []).length > 1 && (
                             <button

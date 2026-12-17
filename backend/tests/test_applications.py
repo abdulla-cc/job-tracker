@@ -496,3 +496,98 @@ class TestHealthEndpoint:
 
         assert response.status_code == 200
         assert response.json() == {"status": "ok"}
+
+
+class TestJobDescription:
+    """job_description must round-trip: the AI tailor feature depends on it."""
+
+    JD = "We need a backend engineer with Python, FastAPI and PostgreSQL."
+
+    def test_create_stores_job_description(self, client, auth_headers):
+        payload = {"company": "Acme", "role": "Engineer", "job_description": self.JD}
+        response = client.post("/applications", json=payload, headers=auth_headers)
+
+        assert response.status_code == 201
+        assert response.json()["job_description"] == self.JD
+
+        app_id = response.json()["id"]
+        fetched = client.get(f"/applications/{app_id}", headers=auth_headers).json()
+        assert fetched["job_description"] == self.JD
+
+    def test_patch_updates_job_description(self, client, auth_headers):
+        created = client.post(
+            "/applications", json={"company": "Acme", "role": "Engineer"}, headers=auth_headers
+        ).json()
+
+        response = client.patch(
+            f"/applications/{created['id']}",
+            json={"job_description": self.JD},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["job_description"] == self.JD
+
+
+class TestApplicationValidation:
+    """Invalid input must be rejected with 422, not stored."""
+
+    @pytest.mark.parametrize("status", ["banana", "APPLIED", ""])
+    def test_create_rejects_unknown_status(self, client, auth_headers, status):
+        payload = {"company": "Acme", "role": "Engineer", "status": status}
+        response = client.post("/applications", json=payload, headers=auth_headers)
+        assert response.status_code == 422
+
+    @pytest.mark.parametrize("status", ["applied", "interviewing", "offer", "rejected"])
+    def test_create_accepts_every_board_status(self, client, auth_headers, status):
+        payload = {"company": "Acme", "role": "Engineer", "status": status}
+        response = client.post("/applications", json=payload, headers=auth_headers)
+        assert response.status_code == 201
+        assert response.json()["status"] == status
+
+    @pytest.mark.parametrize("field", ["company", "role"])
+    @pytest.mark.parametrize("value", ["", "   "])
+    def test_create_rejects_blank_required_fields(self, client, auth_headers, field, value):
+        payload = {"company": "Acme", "role": "Engineer", field: value}
+        response = client.post("/applications", json=payload, headers=auth_headers)
+        assert response.status_code == 422
+
+    def test_create_strips_whitespace(self, client, auth_headers):
+        payload = {"company": "  Acme  ", "role": " Engineer "}
+        data = client.post("/applications", json=payload, headers=auth_headers).json()
+        assert data["company"] == "Acme"
+        assert data["role"] == "Engineer"
+
+    def test_patch_rejects_unknown_status(self, client, auth_headers):
+        created = client.post(
+            "/applications", json={"company": "Acme", "role": "Engineer"}, headers=auth_headers
+        ).json()
+        response = client.patch(
+            f"/applications/{created['id']}", json={"status": "banana"}, headers=auth_headers
+        )
+        assert response.status_code == 422
+
+    @pytest.mark.parametrize("field", ["company", "role", "status", "date_applied"])
+    def test_patch_rejects_null_for_required_fields(self, client, auth_headers, field):
+        created = client.post(
+            "/applications", json={"company": "Acme", "role": "Engineer"}, headers=auth_headers
+        ).json()
+        response = client.patch(
+            f"/applications/{created['id']}", json={field: None}, headers=auth_headers
+        )
+        assert response.status_code == 422
+
+    def test_patch_allows_clearing_optional_fields(self, client, auth_headers):
+        created = client.post(
+            "/applications",
+            json={"company": "Acme", "role": "Engineer", "notes": "x", "job_link": "https://a.b"},
+            headers=auth_headers,
+        ).json()
+        response = client.patch(
+            f"/applications/{created['id']}",
+            json={"notes": None, "job_link": None},
+            headers=auth_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["notes"] is None
+        assert response.json()["job_link"] is None
