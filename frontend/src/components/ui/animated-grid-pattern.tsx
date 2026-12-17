@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 interface AnimatedGridPatternProps {
@@ -28,6 +28,7 @@ export function AnimatedGridPattern({
   repeatDelay = 0.5,
   ...props
 }: AnimatedGridPatternProps) {
+  const reduceMotion = useReducedMotion();
   const id = useId();
   const containerRef = useRef<SVGSVGElement | null>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
@@ -118,7 +119,7 @@ export function AnimatedGridPattern({
       <svg x={x} y={y} className="overflow-visible">
         {squares.map(({ pos: [sqX, sqY], id: sqId }, index) => (
           <motion.rect
-            initial={{ opacity: 0 }}
+            initial={{ opacity: reduceMotion ? maxOpacity : 0 }}
             animate={{ opacity: maxOpacity }}
             transition={{
               duration,
@@ -126,7 +127,7 @@ export function AnimatedGridPattern({
               delay: index * 0.1,
               repeatType: "reverse",
             }}
-            onAnimationComplete={() => updateSquarePosition(sqId)}
+            onAnimationComplete={() => !reduceMotion && updateSquarePosition(sqId)}
             key={`${sqX}-${sqY}-${index}`}
             width={width - 1}
             height={height - 1}

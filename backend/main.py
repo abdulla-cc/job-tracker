@@ -1,9 +1,13 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
+import json
 import os
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from typing import Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 import models  # noqa: F401 - registers tables on SQLModel.metadata
@@ -16,6 +20,7 @@ from schemas import (
     AnalyzeResponse,
     ApplicationCreate,
     ApplicationRead,
+    ApplicationStatus,
     ApplicationUpdate,
     BaseCVCreate,
     BaseCVRead,
@@ -60,6 +65,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],  # let browsers read the list total
 )
 app.include_router(auth.router)
 
@@ -79,6 +85,35 @@ def get_application_or_404(
             detail=f"Application {application_id} not found",
         )
     return application
+
+
+def load_cv_for_ai(user: User, session: Session) -> dict:
+    """Load the user's saved CV as a dict for the AI prompts.
+
+    400 if they haven't saved one, or if a stored JSON field doesn't parse
+    (older rows could hold invalid JSON; better a clear message than a 500).
+    """
+    cv = session.exec(select(BaseCV).where(BaseCV.user_id == user.id)).first()
+    if cv is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Save your CV on the My CV page first. The AI compares the job against it.",
+        )
+    try:
+        return {
+            "full_name": cv.full_name,
+            "email": cv.email,
+            "phone": cv.phone,
+            "education": json.loads(cv.education),
+            "skills": json.loads(cv.skills),
+            "experience": json.loads(cv.experience),
+            "projects": json.loads(cv.projects),
+        }
+    except json.JSONDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your saved CV could not be read. Please re-save it on the My CV page.",
+        )
 
 
 @app.get("/health")
@@ -108,13 +143,52 @@ def create_application(
     return application
 
 
+def _escape_like(term: str) -> str:
+    """Escape LIKE wildcards so a search for "%" or "_" matches them literally."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @app.get("/applications", response_model=list[ApplicationRead])
 def list_applications(
+    response: Response,
+    status_filter: Optional[ApplicationStatus] = Query(
+        None, alias="status", description="Only applications in this column"
+    ),
+    q: Optional[str] = Query(
+        None, max_length=100, description="Case-insensitive search in company and role"
+    ),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    """List the user's applications, newest first.
+
+    The X-Total-Count header holds the number of matches before paging,
+    so clients can tell when there are more results than they fetched.
+    """
+    filters = [Application.user_id == user.id]
+    if status_filter:
+        filters.append(Application.status == status_filter)
+    term = (q or "").strip()
+    if term:
+        pattern = f"%{_escape_like(term)}%"
+        filters.append(
+            or_(
+                Application.company.ilike(pattern, escape="\\"),
+                Application.role.ilike(pattern, escape="\\"),
+            )
+        )
+
+    total = session.exec(select(func.count()).select_from(Application).where(*filters)).one()
+    response.headers["X-Total-Count"] = str(total)
+
     return session.exec(
-        select(Application).where(Application.user_id == user.id)
+        select(Application)
+        .where(*filters)
+        .order_by(Application.date_applied.desc(), Application.id.desc())
+        .offset(offset)
+        .limit(limit)
     ).all()
 
 
@@ -170,14 +244,15 @@ def delete_application(
 def analyze_job_description(
     payload: AnalyzeRequest,
     user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
-    """Analyze a job description against the candidate profile.
+    """Analyze a job description against the logged-in user's saved CV.
 
-    Protected -- only logged-in users can use the AI feature.
     Returns structured JSON: requirements, fit_score, reasoning, and
     suggested bullets to emphasize.
     """
-    result = analyze_jd(payload.job_description)
+    cv = load_cv_for_ai(user, session)
+    result = analyze_jd(payload.job_description, cv)
 
     # If the AI service returned an error, surface it as a 422 or 503
     if "error" in result:
@@ -259,27 +334,7 @@ def tailor_cv_endpoint(
     Loads the user's stored CV, sends it + the JD to the LLM,
     and returns a rewritten version optimized for that role.
     """
-    # Load the user's base CV
-    cv = session.exec(
-        select(BaseCV).where(BaseCV.user_id == user.id)
-    ).first()
-    if cv is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Save your base CV first with POST /cv before tailoring.",
-        )
-
-    # Parse the JSON string fields into Python objects
-    import json as _json
-    base_cv_dict = {
-        "full_name": cv.full_name,
-        "email": cv.email,
-        "phone": cv.phone,
-        "education": _json.loads(cv.education),
-        "skills": _json.loads(cv.skills),
-        "experience": _json.loads(cv.experience),
-        "projects": _json.loads(cv.projects),
-    }
+    base_cv_dict = load_cv_for_ai(user, session)
 
     # Call the AI
     result = tailor_cv(base_cv_dict, payload.job_description)

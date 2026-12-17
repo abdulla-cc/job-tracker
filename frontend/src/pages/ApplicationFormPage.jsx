@@ -1,31 +1,57 @@
 /**
- * ApplicationFormPage — add a new job application.
+ * ApplicationFormPage — add a new job application, or edit an existing one.
  *
  * Form fields: company, role, status, date_applied, job_link, notes, job_description.
- * POST /applications on submit, then redirect to board.
+ * /applications/new      -> POST /applications
+ * /applications/:id/edit -> loads the application, PATCH /applications/:id
+ * Redirects to the board on success.
  */
 
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
+import { STATUSES } from "@/lib/statuses";
 import ApplicationCard from "../components/ApplicationCard";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
 import { Eye, Sparkles, Lightbulb, Clock, UserCheck } from "lucide-react";
 import "./ApplicationFormPage.css";
 
+const EMPTY_FORM = {
+  company: "",
+  role: "",
+  status: "applied",
+  date_applied: "",
+  job_link: "",
+  notes: "",
+  job_description: "",
+};
+
 export default function ApplicationFormPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    company: "",
-    role: "",
-    status: "applied",
-    date_applied: "",
-    job_link: "",
-    notes: "",
-    job_description: "",
-  });
+  const { id } = useParams();
+  const isEdit = Boolean(id);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+
+  // Edit mode: load the application and fill the form (API nulls -> "")
+  useEffect(() => {
+    if (!isEdit) return;
+    const loadApplication = async () => {
+      try {
+        const app = await api(`/applications/${id}`);
+        setForm(
+          Object.fromEntries(Object.keys(EMPTY_FORM).map((key) => [key, app[key] ?? ""]))
+        );
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadApplication();
+  }, [id, isEdit]);
 
   const handleChange = (field, value) => {
     setForm({ ...form, [field]: value });
@@ -40,16 +66,20 @@ export default function ApplicationFormPage() {
     }
 
     setSaving(true);
+    // Creating: omit empty optional fields. Editing: send null so a field
+    // the user cleared is actually cleared (omitted fields stay unchanged).
+    const empty = isEdit ? null : undefined;
+    const payload = {
+      ...form,
+      date_applied: form.date_applied || undefined, // blank -> keep / default to today
+      job_link: form.job_link || empty,
+      notes: form.notes || empty,
+      job_description: form.job_description || empty,
+    };
     try {
-      await api("/applications", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          date_applied: form.date_applied || undefined,
-          job_link: form.job_link || undefined,
-          notes: form.notes || undefined,
-          job_description: form.job_description || undefined,
-        }),
+      await api(isEdit ? `/applications/${id}` : "/applications", {
+        method: isEdit ? "PATCH" : "POST",
+        body: JSON.stringify(payload),
       });
       navigate("/");
     } catch (err) {
@@ -60,12 +90,20 @@ export default function ApplicationFormPage() {
   };
 
   const previewData = {
-    id: 0,
+    id: Number(id) || 0,
     company: form.company.trim() || "Acme Corp",
     role: form.role.trim() || "Senior Software Engineer",
     status: form.status,
     date_applied: form.date_applied || new Date().toISOString().split("T")[0],
   };
+
+  if (loading) {
+    return (
+      <div className="form-page">
+        <p role="status">Loading application...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="form-page">
@@ -81,8 +119,10 @@ export default function ApplicationFormPage() {
         <button className="btn btn-outline" onClick={() => navigate("/")}>
           ← Back to Board
         </button>
-        <h1 className="form-page-title">New Application</h1>
-        <p className="form-page-subtitle">Add a job application to your pipeline.</p>
+        <h1 className="form-page-title">{isEdit ? "Edit Application" : "New Application"}</h1>
+        <p className="form-page-subtitle">
+          {isEdit ? "Update the details of this application." : "Add a job application to your pipeline."}
+        </p>
       </div>
 
       {error && <div className="form-page-error">{error}</div>}
@@ -92,8 +132,8 @@ export default function ApplicationFormPage() {
         <form className="application-form" onSubmit={handleSubmit}>
           <div className="form-row-2">
             <div className="form-group">
-              <label className="label">Company *</label>
-              <input
+              <label className="label" htmlFor="app-company">Company *</label>
+              <input id="app-company"
                 className="input"
                 value={form.company}
                 onChange={(e) => handleChange("company", e.target.value)}
@@ -102,8 +142,8 @@ export default function ApplicationFormPage() {
               />
             </div>
             <div className="form-group">
-              <label className="label">Role *</label>
-              <input
+              <label className="label" htmlFor="app-role">Role *</label>
+              <input id="app-role"
                 className="input"
                 value={form.role}
                 onChange={(e) => handleChange("role", e.target.value)}
@@ -115,21 +155,22 @@ export default function ApplicationFormPage() {
 
           <div className="form-row-3">
             <div className="form-group">
-              <label className="label">Status</label>
-              <select
+              <label className="label" htmlFor="app-status">Status</label>
+              <select id="app-status"
                 className="input"
                 value={form.status}
                 onChange={(e) => handleChange("status", e.target.value)}
               >
-                <option value="applied">Applied</option>
-                <option value="interviewing">Interviewing</option>
-                <option value="offer">Offer</option>
-                <option value="rejected">Rejected</option>
+                {STATUSES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="form-group">
-              <label className="label">Date Applied</label>
-              <input
+              <label className="label" htmlFor="app-date">Date Applied</label>
+              <input id="app-date"
                 className="input"
                 type="date"
                 value={form.date_applied}
@@ -137,8 +178,8 @@ export default function ApplicationFormPage() {
               />
             </div>
             <div className="form-group">
-              <label className="label">Job Link</label>
-              <input
+              <label className="label" htmlFor="app-link">Job Link</label>
+              <input id="app-link"
                 className="input"
                 type="url"
                 value={form.job_link}
@@ -149,8 +190,8 @@ export default function ApplicationFormPage() {
           </div>
 
           <div className="form-group">
-            <label className="label">Job Description</label>
-            <textarea
+            <label className="label" htmlFor="app-jd">Job Description</label>
+            <textarea id="app-jd"
               className="input"
               value={form.job_description}
               onChange={(e) => handleChange("job_description", e.target.value)}
@@ -160,8 +201,8 @@ export default function ApplicationFormPage() {
           </div>
 
           <div className="form-group">
-            <label className="label">Notes</label>
-            <textarea
+            <label className="label" htmlFor="app-notes">Notes</label>
+            <textarea id="app-notes"
               className="input"
               value={form.notes}
               onChange={(e) => handleChange("notes", e.target.value)}
@@ -183,7 +224,7 @@ export default function ApplicationFormPage() {
               type="submit"
               disabled={saving}
             >
-              {saving ? "Saving..." : "Save Application"}
+              {saving ? "Saving..." : isEdit ? "Save Changes" : "Save Application"}
             </button>
           </div>
         </form>

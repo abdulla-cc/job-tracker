@@ -436,12 +436,12 @@ export default function MyCVPage() {
             <div className="cv-card-body">
               <div className="cv-grid-3">
                 <div className="cv-field">
-                  <label className="label">
+                  <label className="label" htmlFor="cv-name">
                     Full Name <span className="cv-required">*</span>
                   </label>
                   <div className="cv-input-wrapper">
                     <User size={15} className="cv-input-icon" />
-                    <input
+                    <input id="cv-name"
                       className="input cv-input-with-icon"
                       value={cv.full_name}
                       onChange={(e) => {
@@ -454,12 +454,12 @@ export default function MyCVPage() {
                 </div>
 
                 <div className="cv-field">
-                  <label className="label">
+                  <label className="label" htmlFor="cv-email">
                     Email <span className="cv-required">*</span>
                   </label>
                   <div className="cv-input-wrapper">
                     <Mail size={15} className="cv-input-icon" />
-                    <input
+                    <input id="cv-email"
                       className="input cv-input-with-icon"
                       type="email"
                       value={cv.email}
@@ -473,10 +473,10 @@ export default function MyCVPage() {
                 </div>
 
                 <div className="cv-field">
-                  <label className="label">Phone Number</label>
+                  <label className="label" htmlFor="cv-phone">Phone Number</label>
                   <div className="cv-input-wrapper">
                     <Phone size={15} className="cv-input-icon" />
-                    <input
+                    <input id="cv-phone"
                       className="input cv-input-with-icon"
                       value={cv.phone}
                       onChange={(e) => {
@@ -613,8 +613,8 @@ export default function MyCVPage() {
 
                   <div className="cv-grid-3">
                     <div className="cv-field">
-                      <label className="label">School / Institution</label>
-                      <input
+                      <label className="label" htmlFor={`edu-${idx}-school`}>School / Institution</label>
+                      <input id={`edu-${idx}-school`}
                         className="input"
                         value={edu.school}
                         onChange={(e) => handleEducationChange(idx, "school", e.target.value)}
@@ -622,8 +622,8 @@ export default function MyCVPage() {
                       />
                     </div>
                     <div className="cv-field">
-                      <label className="label">Degree / Field</label>
-                      <input
+                      <label className="label" htmlFor={`edu-${idx}-degree`}>Degree / Field</label>
+                      <input id={`edu-${idx}-degree`}
                         className="input"
                         value={edu.degree}
                         onChange={(e) => handleEducationChange(idx, "degree", e.target.value)}
@@ -631,8 +631,8 @@ export default function MyCVPage() {
                       />
                     </div>
                     <div className="cv-field">
-                      <label className="label">Years / Dates</label>
-                      <input
+                      <label className="label" htmlFor={`edu-${idx}-dates`}>Years / Dates</label>
+                      <input id={`edu-${idx}-dates`}
                         className="input"
                         value={edu.dates}
                         onChange={(e) => handleEducationChange(idx, "dates", e.target.value)}
@@ -698,8 +698,8 @@ export default function MyCVPage() {
 
                   <div className="cv-grid-2">
                     <div className="cv-field">
-                      <label className="label">Job Title</label>
-                      <input
+                      <label className="label" htmlFor={`exp-${expIdx}-title`}>Job Title</label>
+                      <input id={`exp-${expIdx}-title`}
                         className="input"
                         value={exp.title}
                         onChange={(e) => handleExperienceChange(expIdx, "title", e.target.value)}
@@ -707,8 +707,8 @@ export default function MyCVPage() {
                       />
                     </div>
                     <div className="cv-field">
-                      <label className="label">Company / Organization</label>
-                      <input
+                      <label className="label" htmlFor={`exp-${expIdx}-company`}>Company / Organization</label>
+                      <input id={`exp-${expIdx}-company`}
                         className="input"
                         value={exp.company}
                         onChange={(e) => handleExperienceChange(expIdx, "company", e.target.value)}
@@ -719,13 +719,14 @@ export default function MyCVPage() {
 
                   {/* Bullet Points */}
                   <div className="cv-bullets-block">
-                    <label className="cv-bullets-label">Responsibilities & Achievements</label>
-                    <div className="cv-bullets-list">
+                    <p className="cv-bullets-label" id={`exp-${expIdx}-bullets`}>Responsibilities & Achievements</p>
+                    <div className="cv-bullets-list" role="group" aria-labelledby={`exp-${expIdx}-bullets`}>
                       {(exp.bullets || [""]).map((bullet, bulletIdx) => (
                         <div key={bulletIdx} className="cv-bullet-row">
                           <span className="cv-bullet-dot">•</span>
                           <input
                             className="input cv-bullet-input"
+                            aria-label={`Bullet ${bulletIdx + 1}`}
                             value={bullet}
                             onChange={(e) =>
                               handleExperienceBulletChange(expIdx, bulletIdx, e.target.value)
@@ -808,8 +809,8 @@ export default function MyCVPage() {
 
                   <div className="cv-grid-2">
                     <div className="cv-field">
-                      <label className="label">Project Name</label>
-                      <input
+                      <label className="label" htmlFor={`proj-${projIdx}-name`}>Project Name</label>
+                      <input id={`proj-${projIdx}-name`}
                         className="input"
                         value={proj.name}
                         onChange={(e) => handleProjectChange(projIdx, "name", e.target.value)}
@@ -817,8 +818,8 @@ export default function MyCVPage() {
                       />
                     </div>
                     <div className="cv-field">
-                      <label className="label">Tagline / Tech Highlights</label>
-                      <input
+                      <label className="label" htmlFor={`proj-${projIdx}-description`}>Tagline / Tech Highlights</label>
+                      <input id={`proj-${projIdx}-description`}
                         className="input"
                         value={proj.description}
                         onChange={(e) => handleProjectChange(projIdx, "description", e.target.value)}
@@ -829,13 +830,14 @@ export default function MyCVPage() {
 
                   {/* Bullet Points */}
                   <div className="cv-bullets-block">
-                    <label className="cv-bullets-label">Project Highlights & Impact</label>
-                    <div className="cv-bullets-list">
+                    <p className="cv-bullets-label" id={`proj-${projIdx}-bullets`}>Project Highlights & Impact</p>
+                    <div className="cv-bullets-list" role="group" aria-labelledby={`proj-${projIdx}-bullets`}>
                       {(proj.bullets || [""]).map((bullet, bulletIdx) => (
                         <div key={bulletIdx} className="cv-bullet-row">
                           <span className="cv-bullet-dot">•</span>
                           <input
                             className="input cv-bullet-input"
+                            aria-label={`Bullet ${bulletIdx + 1}`}
                             value={bullet}
                             onChange={(e) =>
                               handleProjectBulletChange(projIdx, bulletIdx, e.target.value)

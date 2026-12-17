@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { Mail, Lock, Eye, EyeClosed, ArrowRight, Briefcase } from 'lucide-react';
 import { HolographicWall } from '@/components/ui/holographic-wall';
 
@@ -27,7 +27,9 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
   const rotateX = useTransform(mouseY, [-300, 300], [6, -6]);
   const rotateY = useTransform(mouseX, [-300, 300], [-6, 6]);
 
+  const reduceMotion = useReducedMotion();
   const handleMouseMove = (e: React.MouseEvent) => {
+    if (reduceMotion) return;
     const rect = e.currentTarget.getBoundingClientRect();
     mouseX.set(e.clientX - rect.left - rect.width / 2);
     mouseY.set(e.clientY - rect.top - rect.height / 2);
@@ -79,7 +81,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
   });
 
   return (
-    <div style={{ minHeight: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+    <main style={{ minHeight: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
       {/* Holographic background */}
       <HolographicWall intensity={0.85} radius={230} />
 
@@ -164,7 +166,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                 
                 {/* Email */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: '#1a1a1a', marginBottom: '0.375rem' }}>
+                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: '#1a1a1a', marginBottom: '0.375rem' }}>
                     Email
                   </label>
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -172,7 +174,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                       position: 'absolute', left: '0.875rem', width: '1rem', height: '1rem', pointerEvents: 'none',
                       color: focusedInput === "email" ? '#8B5E3C' : '#999999', transition: 'color 0.2s',
                     }} />
-                    <input
+                    <input id="auth-email"
                       type="email"
                       placeholder="you@example.com"
                       value={email}
@@ -187,7 +189,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
 
                 {/* Password */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: '#1a1a1a', marginBottom: '0.375rem' }}>
+                  <label htmlFor="auth-password" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: '#1a1a1a', marginBottom: '0.375rem' }}>
                     Password
                   </label>
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -195,7 +197,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                       position: 'absolute', left: '0.875rem', width: '1rem', height: '1rem', pointerEvents: 'none',
                       color: focusedInput === "password" ? '#8B5E3C' : '#999999', transition: 'color 0.2s',
                     }} />
-                    <input
+                    <input id="auth-password"
                       type={showPassword ? "text" : "password"}
                       placeholder="Your password"
                       value={password}
@@ -208,6 +210,8 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
                       style={{
                         position: 'absolute', right: '0.875rem', background: 'none', border: 'none',
                         cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0,
@@ -231,7 +235,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: 0.3 }}
                     >
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: '#1a1a1a', marginBottom: '0.375rem' }}>
+                      <label htmlFor="auth-confirm" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: '#1a1a1a', marginBottom: '0.375rem' }}>
                         Confirm Password
                       </label>
                       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -239,7 +243,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                           position: 'absolute', left: '0.875rem', width: '1rem', height: '1rem', pointerEvents: 'none',
                           color: focusedInput === "confirm" ? '#8B5E3C' : '#999999', transition: 'color 0.2s',
                         }} />
-                        <input
+                        <input id="auth-confirm"
                           type={showPassword ? "text" : "password"}
                           placeholder="Repeat your password"
                           value={confirm}
@@ -277,7 +281,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                   {submitting ? (
                     <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <div style={{
+                      <div className="auth-spinner" style={{
                         width: '1.125rem', height: '1.125rem', border: '2px solid rgba(255,255,255,0.4)',
                         borderTopColor: '#ffffff', borderRadius: '50%', animation: 'spin 0.8s linear infinite',
                       }} />
@@ -340,7 +344,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
 
       {/* Spin keyframes */}
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </main>
   );
 }
 

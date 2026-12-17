@@ -140,7 +140,7 @@ class TestTailorCV:
     def test_tailor_without_cv_returns_400(self, client):
         resp = client.post("/tailor-cv", json={"job_description": SAMPLE_JD})
         assert resp.status_code == 400
-        assert "Save your base CV first" in resp.json()["detail"]
+        assert "Save your CV" in resp.json()["detail"]
 
     @patch("ai_service.client")
     def test_tailor_success(self, mock_client, client):
@@ -220,3 +220,74 @@ class TestTailorCV:
         app.dependency_overrides.clear()
         resp = client.post("/tailor-cv", json={"job_description": SAMPLE_JD})
         assert resp.status_code == 401
+
+
+class TestAnalyzeEndpoint:
+    """POST /analyze scores the JD against the *logged-in user's* saved CV."""
+
+    VALID_ANALYSIS = json.dumps({
+        "requirements": ["Python"],
+        "nice_to_haves": ["Kubernetes"],
+        "fit_score": 70,
+        "fit_reasoning": "Good Python match.",
+        "emphasize": ["FastAPI work"],
+    })
+
+    def _mock_groq_response(self, content: str) -> MagicMock:
+        mock_response = MagicMock()
+        mock_response.choices = [MagicMock()]
+        mock_response.choices[0].message.content = content
+        return mock_response
+
+    def _sent_user_message(self, mock_client) -> str:
+        messages = mock_client.chat.completions.create.call_args.kwargs["messages"]
+        return next(m["content"] for m in messages if m["role"] == "user")
+
+    def test_analyze_without_cv_returns_400(self, client):
+        response = client.post("/analyze", json={"job_description": SAMPLE_JD})
+        assert response.status_code == 400
+        assert "CV" in response.json()["detail"]
+
+    @patch("ai_service.client")
+    def test_analyze_uses_the_users_saved_cv(self, mock_client, client):
+        distinctive_cv = {**SAMPLE_CV, "skills": json.dumps(["Elixir", "Phoenix"])}
+        client.post("/cv", json=distinctive_cv)
+        mock_client.chat.completions.create.return_value = self._mock_groq_response(
+            self.VALID_ANALYSIS
+        )
+
+        response = client.post("/analyze", json={"job_description": SAMPLE_JD})
+
+        assert response.status_code == 200
+        assert response.json()["fit_score"] == 70
+        sent = self._sent_user_message(mock_client)
+        assert "Elixir" in sent and "Phoenix" in sent
+        assert SAMPLE_JD in sent
+
+    @patch("ai_service.client")
+    def test_analyze_groq_error_returns_503(self, mock_client, client):
+        client.post("/cv", json=SAMPLE_CV)
+        mock_client.chat.completions.create.side_effect = Exception("rate limited")
+        response = client.post("/analyze", json={"job_description": SAMPLE_JD})
+        assert response.status_code == 503
+        assert "rate limited" not in response.text  # internal error not leaked
+
+    @patch("ai_service.client")
+    def test_analyze_malformed_ai_output_returns_422(self, mock_client, client):
+        client.post("/cv", json=SAMPLE_CV)
+        mock_client.chat.completions.create.return_value = self._mock_groq_response("nope")
+        response = client.post("/analyze", json={"job_description": SAMPLE_JD})
+        assert response.status_code == 422
+
+
+class TestCorruptCV:
+    """A CV whose JSON fields don't parse must not crash the AI endpoints."""
+
+    BROKEN_CV = {**SAMPLE_CV, "skills": "not valid json"}
+
+    @pytest.mark.parametrize("endpoint", ["/analyze", "/tailor-cv"])
+    def test_corrupt_cv_returns_400_not_500(self, client, endpoint):
+        client.post("/cv", json=self.BROKEN_CV)
+        response = client.post(endpoint, json={"job_description": SAMPLE_JD})
+        assert response.status_code == 400
+        assert "re-save" in response.json()["detail"]

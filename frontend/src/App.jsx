@@ -3,7 +3,7 @@
  *
  * Sets up routing:
  * - /login, /register — public pages
- * - /, /analyze, /cv, /tailor/:id, /applications/new — protected pages
+ * - /, /analyze, /cv, /tailor/:id, /applications/new, /applications/:id/edit — protected pages
  *
  * AuthProvider wraps everything so any component can use useAuth().
  * BottomNav replaces the left sidebar with a fixed bottom navigation bar.
@@ -86,6 +86,19 @@ function App() {
           />
           <Route
             path="/applications/new"
+            element={
+              <ProtectedRoute>
+                <div className="app-layout">
+                  <main className="app-main">
+                    <ApplicationFormPage />
+                  </main>
+                  <BottomNav />
+                </div>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/applications/:id/edit"
             element={
               <ProtectedRoute>
                 <div className="app-layout">

@@ -62,14 +62,8 @@ function errorMessage(response, data, fallback) {
   return `${fallback} (HTTP ${response.status})`;
 }
 
-/**
- * Make an authenticated API call.
- *
- * @param {string} endpoint - e.g. "/applications" or "/auth/login"
- * @param {object} options - fetch options (method, body, etc.)
- * @returns {Promise<any>} - parsed JSON response
- */
-export async function api(endpoint, options = {}) {
+/** Authenticated request: returns the parsed body and the raw response. */
+async function authedRequest(endpoint, options = {}) {
   const token = localStorage.getItem("token");
 
   const headers = {
@@ -96,7 +90,7 @@ export async function api(endpoint, options = {}) {
 
   // 204 No Content (DELETE responses)
   if (response.status === 204) {
-    return null;
+    return { data: null, response };
   }
 
   const data = await readBody(response);
@@ -109,7 +103,28 @@ export async function api(endpoint, options = {}) {
     throw error;
   }
 
-  return data;
+  return { data, response };
+}
+
+/**
+ * Make an authenticated API call.
+ *
+ * @param {string} endpoint - e.g. "/applications" or "/auth/login"
+ * @param {object} options - fetch options (method, body, etc.)
+ * @returns {Promise<any>} - parsed JSON response
+ */
+export async function api(endpoint, options = {}) {
+  return (await authedRequest(endpoint, options)).data;
+}
+
+/**
+ * GET a paged list. Returns { items, total }, where total comes from the
+ * X-Total-Count header: the number of matches before limit/offset.
+ */
+export async function apiList(endpoint) {
+  const { data, response } = await authedRequest(endpoint);
+  const header = response.headers.get("X-Total-Count");
+  return { items: data, total: header === null ? data.length : Number(header) };
 }
 
 /**
