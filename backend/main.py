@@ -3,8 +3,11 @@ from datetime import date, datetime, timezone
 import json
 import os
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from typing import Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 import models  # noqa: F401 - registers tables on SQLModel.metadata
@@ -17,6 +20,7 @@ from schemas import (
     AnalyzeResponse,
     ApplicationCreate,
     ApplicationRead,
+    ApplicationStatus,
     ApplicationUpdate,
     BaseCVCreate,
     BaseCVRead,
@@ -61,6 +65,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],  # let browsers read the list total
 )
 app.include_router(auth.router)
 
@@ -138,13 +143,52 @@ def create_application(
     return application
 
 
+def _escape_like(term: str) -> str:
+    """Escape LIKE wildcards so a search for "%" or "_" matches them literally."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @app.get("/applications", response_model=list[ApplicationRead])
 def list_applications(
+    response: Response,
+    status_filter: Optional[ApplicationStatus] = Query(
+        None, alias="status", description="Only applications in this column"
+    ),
+    q: Optional[str] = Query(
+        None, max_length=100, description="Case-insensitive search in company and role"
+    ),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    """List the user's applications, newest first.
+
+    The X-Total-Count header holds the number of matches before paging,
+    so clients can tell when there are more results than they fetched.
+    """
+    filters = [Application.user_id == user.id]
+    if status_filter:
+        filters.append(Application.status == status_filter)
+    term = (q or "").strip()
+    if term:
+        pattern = f"%{_escape_like(term)}%"
+        filters.append(
+            or_(
+                Application.company.ilike(pattern, escape="\\"),
+                Application.role.ilike(pattern, escape="\\"),
+            )
+        )
+
+    total = session.exec(select(func.count()).select_from(Application).where(*filters)).one()
+    response.headers["X-Total-Count"] = str(total)
+
     return session.exec(
-        select(Application).where(Application.user_id == user.id)
+        select(Application)
+        .where(*filters)
+        .order_by(Application.date_applied.desc(), Application.id.desc())
+        .offset(offset)
+        .limit(limit)
     ).all()
 
 

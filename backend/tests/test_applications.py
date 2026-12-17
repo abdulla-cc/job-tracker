@@ -591,3 +591,89 @@ class TestApplicationValidation:
         assert response.status_code == 200
         assert response.json()["notes"] is None
         assert response.json()["job_link"] is None
+
+
+class TestListFilteringAndPaging:
+    """GET /applications?status=&q=&limit=&offset= with X-Total-Count."""
+
+    @pytest.fixture()
+    def seeded(self, client, auth_headers):
+        rows = [
+            ("Google", "Backend Engineer", "applied", "2026-01-01"),
+            ("Meta", "ML Engineer", "interviewing", "2026-01-02"),
+            ("Shopee", "Backend Developer", "interviewing", "2026-01-03"),
+            ("Grab", "Data Analyst", "rejected", "2026-01-04"),
+            ("100%_Pure", "Frontend Engineer", "offer", "2026-01-05"),
+        ]
+        for company, role, status, applied in rows:
+            client.post(
+                "/applications",
+                json={"company": company, "role": role, "status": status, "date_applied": applied},
+                headers=auth_headers,
+            )
+        return rows
+
+    def _companies(self, response):
+        return [a["company"] for a in response.json()]
+
+    def test_default_lists_all_newest_first_with_total(self, client, auth_headers, seeded):
+        response = client.get("/applications", headers=auth_headers)
+        assert response.status_code == 200
+        assert self._companies(response) == ["100%_Pure", "Grab", "Shopee", "Meta", "Google"]
+        assert response.headers["X-Total-Count"] == "5"
+
+    def test_filter_by_status(self, client, auth_headers, seeded):
+        response = client.get("/applications?status=interviewing", headers=auth_headers)
+        assert sorted(self._companies(response)) == ["Meta", "Shopee"]
+        assert response.headers["X-Total-Count"] == "2"
+
+    def test_invalid_status_filter_is_422(self, client, auth_headers, seeded):
+        response = client.get("/applications?status=banana", headers=auth_headers)
+        assert response.status_code == 422
+
+    @pytest.mark.parametrize("q", ["backend", "BACKEND", "  backend "])
+    def test_search_matches_role_case_insensitively(self, client, auth_headers, seeded, q):
+        response = client.get("/applications", params={"q": q}, headers=auth_headers)
+        assert sorted(self._companies(response)) == ["Google", "Shopee"]
+
+    def test_search_matches_company(self, client, auth_headers, seeded):
+        response = client.get("/applications", params={"q": "shop"}, headers=auth_headers)
+        assert self._companies(response) == ["Shopee"]
+
+    def test_search_treats_wildcards_literally(self, client, auth_headers, seeded):
+        # "%" and "_" are SQL LIKE wildcards; a search for them must not match everything
+        for q in ["%", "_", "0%_P"]:
+            response = client.get("/applications", params={"q": q}, headers=auth_headers)
+            assert self._companies(response) == ["100%_Pure"], q
+
+    def test_combined_status_and_search(self, client, auth_headers, seeded):
+        response = client.get(
+            "/applications", params={"status": "interviewing", "q": "engineer"}, headers=auth_headers
+        )
+        assert self._companies(response) == ["Meta"]
+
+    def test_limit_and_offset_page_through_results(self, client, auth_headers, seeded):
+        page1 = client.get("/applications?limit=2&offset=0", headers=auth_headers)
+        page2 = client.get("/applications?limit=2&offset=2", headers=auth_headers)
+        page3 = client.get("/applications?limit=2&offset=4", headers=auth_headers)
+        assert self._companies(page1) == ["100%_Pure", "Grab"]
+        assert self._companies(page2) == ["Shopee", "Meta"]
+        assert self._companies(page3) == ["Google"]
+        # total is the full match count, not the page size
+        assert page1.headers["X-Total-Count"] == "5"
+
+    @pytest.mark.parametrize("params", ["limit=0", "limit=501", "offset=-1"])
+    def test_out_of_range_paging_is_422(self, client, auth_headers, seeded, params):
+        response = client.get(f"/applications?{params}", headers=auth_headers)
+        assert response.status_code == 422
+
+    def test_filters_never_cross_users(self, client, auth_headers, seeded):
+        client.post("/auth/register", json={"email": "other@test.com", "password": "testpass123"})
+        token = client.post(
+            "/auth/login", data={"username": "other@test.com", "password": "testpass123"}
+        ).json()["access_token"]
+        other = {"Authorization": f"Bearer {token}"}
+
+        response = client.get("/applications", params={"q": "google"}, headers=other)
+        assert response.json() == []
+        assert response.headers["X-Total-Count"] == "0"
