@@ -7,7 +7,7 @@
  * the change, so a slow or sleeping API never makes the board feel stuck.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   DndContext,
@@ -22,7 +22,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { api } from "../api/client";
+import { api, apiList } from "../api/client";
 import ApplicationCard from "../components/ApplicationCard";
 import EmptyPipelineHero from "../components/EmptyPipelineHero";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
@@ -140,12 +140,17 @@ function DraggableCard({ application, actions }) {
   );
 }
 
+const BOARD_LIMIT = 500; // API maximum per request
+
 export default function BoardPage() {
   const navigate = useNavigate();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [query, setQuery] = useState("");
+  // Total on the server; more than we loaded means the board is truncated
+  const [serverTotal, setServerTotal] = useState(0);
 
   const sensors = useSensors(
     useSensor(CardMouseSensor, { activationConstraint: { distance: 6 } }),
@@ -157,7 +162,9 @@ export default function BoardPage() {
   useEffect(() => {
     const loadApplications = async () => {
       try {
-        setApplications(await api("/applications"));
+        const { items, total } = await apiList(`/applications?limit=${BOARD_LIMIT}`);
+        setApplications(items);
+        setServerTotal(total);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -222,6 +229,15 @@ export default function BoardPage() {
 
   const activeApplication = applications.find((a) => a.id === activeId);
 
+  const search = query.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      search
+        ? applications.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(search))
+        : applications,
+    [applications, search]
+  );
+
   if (loading) {
     return (
       <div className="board-page">
@@ -245,7 +261,34 @@ export default function BoardPage() {
           <h1 className="board-title">My Pipeline</h1>
           <p className="board-subtitle">Manage and track your active job applications.</p>
         </div>
+        {applications.length > 0 && (
+          <div className="board-search">
+            <label htmlFor="board-search-input" className="sr-only">
+              Search by company or role
+            </label>
+            <input
+              id="board-search-input"
+              type="search"
+              placeholder="Search company or role"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              maxLength={100}
+            />
+          </div>
+        )}
       </div>
+
+      {serverTotal > applications.length && (
+        <p className="board-notice" role="status">
+          Showing your {applications.length} most recent applications out of {serverTotal}.
+        </p>
+      )}
+
+      {search && (
+        <p className="sr-only" role="status">
+          {visible.length} {visible.length === 1 ? "match" : "matches"}
+        </p>
+      )}
 
       {error && (
         <div className="board-error" role="alert">
@@ -266,11 +309,11 @@ export default function BoardPage() {
         >
           <div className="board-columns">
             {STATUSES.map((column) => {
-              const cards = applications.filter((app) => app.status === column.value);
+              const cards = visible.filter((app) => app.status === column.value);
               return (
                 <BoardColumn key={column.value} column={column} count={cards.length}>
                   {cards.length === 0 ? (
-                    <div className="column-empty">No applications</div>
+                    <div className="column-empty">{search ? "No matches" : "No applications"}</div>
                   ) : (
                     cards.map((app) => (
                       <DraggableCard key={app.id} application={app} actions={actions} />

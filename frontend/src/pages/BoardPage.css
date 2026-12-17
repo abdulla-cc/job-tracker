@@ -9,6 +9,35 @@
   position: relative;
   z-index: 10;
   margin-bottom: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.board-search input {
+  width: 260px;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+}
+
+.board-search input:focus-visible {
+  outline: 2px solid var(--accent-brown);
+  outline-offset: 1px;
+}
+
+.board-notice {
+  position: relative;
+  z-index: 10;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-4);
 }
 
 .board-title {
