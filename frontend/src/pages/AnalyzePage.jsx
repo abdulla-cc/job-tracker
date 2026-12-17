@@ -74,7 +74,7 @@ export default function AnalyzePage() {
               <div className="analyze-spinner" />
               <p className="analyze-loading-title">Analyzing Job Description...</p>
               <p className="analyze-loading-subtitle">
-                Extracting core requirements and scoring fit via Llama 3.1
+                Extracting core requirements and scoring fit with AI
               </p>
             </div>
           )}

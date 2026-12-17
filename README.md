@@ -13,7 +13,7 @@ A full-stack, AI-powered app for tracking job applications and tailoring CVs. Bu
 ## 🌟 Key Features
 
 - **Interactive Kanban Board**: Track applications visually from "Applied" to "Offer". Features animated status borders and an empty-state hero dashboard.
-- **AI Job Description Matcher**: Paste a job posting and use **Llama 3.1 70B (Groq)** to instantly extract requirements, generate a CV fit score, and get actionable tailoring tips.
+- **AI Job Description Matcher**: Paste a job posting and use an LLM on **Groq** (GPT-OSS 20B by default) to instantly extract requirements, generate a CV fit score, and get actionable tailoring tips.
 - **Modern Warm Aesthetic**: A highly polished UI using a custom beige/brown color palette (`#f5f0eb`, `#8B5E3C`), limelight navigation, animated background grids, and holographic login walls.
 - **Secure Authentication**: Built-in registration and login using JWT and Argon2 password hashing.
 - **Production-Ready Dockerization**: Multi-stage Nginx container for the frontend with client-side SPA routing, Uvicorn backend with persistent SQLite volume storage, and Render Blueprint Infrastructure as Code.
@@ -26,7 +26,7 @@ A full-stack, AI-powered app for tracking job applications and tailoring CVs. Bu
 | **ORM** | SQLModel | Models and API schemas in one type system; Postgres-ready |
 | **DB** | SQLite / PostgreSQL | Zero-config SQLite for dev/Docker; seamlessly swappable to Postgres for production |
 | **Auth** | JWT + Argon2 | Stateless API, memory-hard password hashing |
-| **AI** | Groq (Llama 3.1 70B) | Blazing fast inference for job-description analysis |
+| **AI** | Groq (GPT-OSS 20B, configurable via `GROQ_MODEL`) | Fast inference for job-description analysis |
 | **Frontend** | React 19 + Vite | Fast, modern component rendering |
 | **Styling** | Tailwind CSS v4 + shadcn/ui | Utility-first styling with accessible, animated components (Framer Motion) |
 | **Container** | Docker & Compose | Multi-stage Nginx build + persistent volume storage |
