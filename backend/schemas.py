@@ -1,24 +1,44 @@
 from datetime import date, datetime
-from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Annotated, Literal, Optional
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+
+# The four Kanban columns. Anything else would be stored but never rendered.
+ApplicationStatus = Literal["applied", "interviewing", "offer", "rejected"]
+
+# Trimmed, non-blank text ("   " is rejected, "  Acme " becomes "Acme")
+RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+JobDescription = Annotated[str, Field(max_length=50000)]
 
 
 class ApplicationCreate(BaseModel):
-    company: str
-    role: str
-    status: str = "applied"
+    company: RequiredText
+    role: RequiredText
+    status: ApplicationStatus = "applied"
     job_link: Optional[str] = None
     notes: Optional[str] = None
+    job_description: Optional[JobDescription] = None
     date_applied: Optional[date] = None   # None -> server fills today
 
 
 class ApplicationUpdate(BaseModel):
-    company: Optional[str] = None
-    role: Optional[str] = None
-    status: Optional[str] = None
+    """Partial update: only fields the client sends are changed."""
+
+    company: Optional[RequiredText] = None
+    role: Optional[RequiredText] = None
+    status: Optional[ApplicationStatus] = None
     job_link: Optional[str] = None
     notes: Optional[str] = None
+    job_description: Optional[JobDescription] = None
     date_applied: Optional[date] = None
+
+    @model_validator(mode="after")
+    def reject_null_for_required_fields(self):
+        # Omitting a field leaves it unchanged; sending null for a NOT NULL
+        # column would otherwise crash at commit time with a 500.
+        for field in ("company", "role", "status", "date_applied"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
 
 
 class ApplicationRead(BaseModel):
