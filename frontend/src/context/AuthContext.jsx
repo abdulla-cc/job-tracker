@@ -1,36 +1,52 @@
 /**
- * AuthContext — the single source of truth for "is the user logged in?"
+ * AuthContext: who is signed in, for the whole app.
  *
- * Any component can call useAuth() to get { token, user, login, logout, loading }.
- * The token is stored in localStorage so it survives page refreshes.
+ * The session is an httpOnly cookie managed by the browser and the server, so
+ * there is no token in JavaScript or localStorage. On load we ask the server
+ * who we are; until it answers, `initializing` is true and protected pages wait.
  */
 
-import { createContext, useContext, useState, useEffect } from "react";
-import { login as apiLogin, register as apiRegister } from "../api/client";
+import { createContext, useContext, useEffect, useState } from "react";
+import {
+  login as apiLogin,
+  register as apiRegister,
+  fetchSession,
+  logoutRequest,
+} from "../api/client";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem("token"));
+  const [user, setUser] = useState(null);
+  const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Sync token to localStorage whenever it changes
   useEffect(() => {
-    if (token) {
-      localStorage.setItem("token", token);
-    } else {
-      localStorage.removeItem("token");
-    }
-  }, [token]);
+    // Earlier versions kept the token here, where any script could read it
+    localStorage.removeItem("token");
+
+    let cancelled = false;
+    fetchSession().then((current) => {
+      if (cancelled) return;
+      setUser(current);
+      setInitializing(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const login = async (email, password) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiLogin(email, password);
-      setToken(data.access_token);
-      return data;
+      await apiLogin(email, password); // the server sets the session cookie
+      const current = await fetchSession();
+      if (!current) {
+        throw new Error("Signed in, but the session could not be started. Please try again.");
+      }
+      setUser(current);
     } catch (err) {
       setError(err.message);
       throw err;
@@ -54,38 +70,30 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const logout = () => {
-    setToken(null);
+  const logout = async () => {
+    await logoutRequest();
+    setUser(null);
     setError(null);
   };
 
   const value = {
-    token,
+    user,
+    initializing,
     loading,
     error,
-    isAuthenticated: !!token,
+    isAuthenticated: !!user,
     login,
     register,
     logout,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-/**
- * Hook to access auth context. Must be used inside AuthProvider.
- *
- * Usage:
- *   const { isAuthenticated, login, logout } = useAuth();
- */
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    throw new Error("useAuth must be used inside <AuthProvider>");
   }
   return context;
 }

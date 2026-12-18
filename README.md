@@ -78,6 +78,8 @@ npm run dev
 ```
 *App runs at `http://localhost:5173`.*
 
+The app calls the API at `/api/*` on its own address; the dev server (and `vite preview`) forward that to `http://localhost:8000`. Set `API_PROXY_TARGET` to point at another backend. In production the same `/api/*` forwarding is done by Render's rewrite rule (see `render.yaml`) or, under Docker, by nginx.
+
 ## ☁️ Deployment (Render)
 
 This repository includes a [`render.yaml`](render.yaml) Blueprint that configures the entire stack in one click:

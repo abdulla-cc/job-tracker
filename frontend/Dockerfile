@@ -14,10 +14,6 @@ RUN npm ci
 # Copy frontend source
 COPY . .
 
-# Pass API URL build arg (defaults to backend host)
-ARG VITE_API_URL=http://localhost:8000
-ENV VITE_API_URL=$VITE_API_URL
-
 # Build optimized production bundle to /app/dist
 RUN npm run build
 

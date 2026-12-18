@@ -46,10 +46,11 @@ services:
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
     routes:
+      # Forward API calls to the backend so the browser sees one origin (cookie auth)
+      - type: rewrite
+        source: /api/*
+        destination: https://job-tracker-api-ea85.onrender.com/*
       # SPA rewrite rule: maps all paths (e.g. /cv, /analyze) back to index.html
       - type: rewrite
         source: /*
         destination: /index.html
-    envVars:
-      - key: VITE_API_URL
-        value: https://job-tracker-api-ea85.onrender.com

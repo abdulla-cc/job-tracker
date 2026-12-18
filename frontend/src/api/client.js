@@ -1,29 +1,19 @@
 /**
- * API client — one place that knows the base URL and attaches the JWT.
+ * API client: one place that knows the base URL and the session rules.
  *
  * Every page imports from here instead of calling fetch() directly.
  * This means auth wiring happens once, not per-component.
  */
 
-const getApiBase = () => {
-  const envUrl = import.meta.env.VITE_API_URL;
-  if (envUrl && envUrl !== "http://localhost:8000") {
-    return envUrl.startsWith("http://") || envUrl.startsWith("https://")
-      ? envUrl
-      : `https://${envUrl}`;
-  }
-  // When deployed on the web where VITE_API_URL wasn't baked in
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname !== "localhost" &&
-    window.location.hostname !== "127.0.0.1"
-  ) {
-    return "https://job-tracker-api-ea85.onrender.com";
-  }
-  return "http://localhost:8000";
-};
+// The API is reached through the site's own address: Render's static site, Vite's dev
+// server and the Docker nginx all forward /api/* to the backend. Because that is
+// same-origin, the browser keeps the httpOnly session cookie for us and no script
+// ever handles the login token.
+const API_BASE = "/api";
 
-const API_BASE = getApiBase();
+// Cookie-authenticated writes must carry this header (the server's CSRF check);
+// a form on another website cannot add it.
+const CSRF_HEADERS = { "X-Requested-With": "fetch" };
 
 // Free Render instances sleep when idle; the first request can fail or take ~1 min.
 const WAKE_HINT =
@@ -64,24 +54,16 @@ function errorMessage(response, data, fallback) {
 
 /** Authenticated request: returns the parsed body and the raw response. */
 async function authedRequest(endpoint, options = {}) {
-  const token = localStorage.getItem("token");
-
   const headers = {
     "Content-Type": "application/json",
+    ...CSRF_HEADERS,
     ...options.headers,
   };
 
-  // Attach JWT if we have one (skip for login/register)
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
   const response = await request(endpoint, { ...options, headers });
 
-  // Handle 401 — token expired or invalid
+  // 401: the session expired or was revoked
   if (response.status === 401) {
-    localStorage.removeItem("token");
-    // Redirect to login if not already there
     if (window.location.pathname !== "/login") {
       window.location.href = "/login";
     }
@@ -137,7 +119,7 @@ export async function login(email, password) {
 
   const response = await request("/auth/login", {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { "Content-Type": "application/x-www-form-urlencoded", ...CSRF_HEADERS },
     body: formData.toString(),
   });
 
@@ -154,7 +136,7 @@ export async function login(email, password) {
 export async function register(email, password) {
   const response = await request("/auth/register", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...CSRF_HEADERS },
     body: JSON.stringify({ email, password }),
   });
 
@@ -163,4 +145,36 @@ export async function register(email, password) {
     throw new Error(errorMessage(response, data, "Registration failed"));
   }
   return data;
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Who is signed in? Returns the user, or null when there is no valid session.
+ *
+ * Unlike api(), a 401 here is a normal answer, not a reason to redirect. If the
+ * server is still waking up (network error or 5xx) it retries a few times
+ * before giving up, so a cold start doesn't look like being signed out.
+ */
+export async function fetchSession() {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const response = await request("/auth/me", { headers: CSRF_HEADERS });
+      if (response.ok) return await readBody(response);
+      if (response.status < 500) return null;
+    } catch {
+      // network error: fall through and retry
+    }
+    await wait(3000);
+  }
+  return null;
+}
+
+/** End the session on the server (clears the cookie, revokes the token). */
+export async function logoutRequest() {
+  try {
+    await request("/auth/logout", { method: "POST", headers: CSRF_HEADERS });
+  } catch {
+    // Offline: the local state is cleared anyway; the cookie expires on its own
+  }
 }

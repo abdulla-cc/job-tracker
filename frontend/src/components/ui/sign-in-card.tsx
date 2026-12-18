@@ -146,6 +146,7 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
             <AnimatePresence>
               {displayError && (
                 <motion.div
+                  role="alert"
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
