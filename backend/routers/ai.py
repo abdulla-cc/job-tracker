@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlmodel import Session
 
 import ai_service
 from database import get_session
 from dependencies import get_current_user
 from models import User
+from rate_limit import AI_LIMIT, key_by_user_or_ip, limiter
 from schemas import AnalyzeRequest, AnalyzeResponse, TailorRequest, TailorResponse
 from services.cv import load_cv_for_ai
 
@@ -27,7 +28,9 @@ def _raise_for_ai_error(result: dict, action: str) -> None:
 
 
 @router.post("/analyze", response_model=AnalyzeResponse)
+@limiter.limit(AI_LIMIT, key_func=key_by_user_or_ip)
 def analyze_job_description(
+    request: Request,
     payload: AnalyzeRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -40,7 +43,9 @@ def analyze_job_description(
 
 
 @router.post("/tailor-cv", response_model=TailorResponse)
+@limiter.limit(AI_LIMIT, key_func=key_by_user_or_ip)
 def tailor_cv_endpoint(
+    request: Request,
     payload: TailorRequest,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),

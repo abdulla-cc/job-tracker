@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session, select
 
@@ -6,13 +6,15 @@ from auth_utils import create_access_token, hash_password, verify_password
 from database import get_session
 from dependencies import get_current_user
 from models import User
+from rate_limit import LOGIN_LIMIT, REGISTER_LIMIT, limiter
 from schemas import Token, UserCreate, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-def register(payload: UserCreate, session: Session = Depends(get_session)):
+@limiter.limit(REGISTER_LIMIT)
+def register(request: Request, payload: UserCreate, session: Session = Depends(get_session)):
     existing = session.exec(select(User).where(User.email == payload.email)).first()
     if existing is not None:
         raise HTTPException(
@@ -31,7 +33,9 @@ def register(payload: UserCreate, session: Session = Depends(get_session)):
 
 
 @router.post("/login", response_model=Token)
+@limiter.limit(LOGIN_LIMIT)
 def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     session: Session = Depends(get_session),
 ):

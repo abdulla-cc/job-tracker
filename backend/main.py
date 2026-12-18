@@ -2,7 +2,9 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
 
+from rate_limit import limiter, rate_limit_handler
 from routers import ai, applications, auth, cv
 
 
@@ -11,6 +13,9 @@ app = FastAPI(
     description="Track job applications, with AI-assisted job-description analysis.",
     version="0.1.0",
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
 # Configurable CORS origins (comma-separated, e.g. "http://localhost:5173,https://my-site.onrender.com")
 cors_origins_raw = os.getenv(
