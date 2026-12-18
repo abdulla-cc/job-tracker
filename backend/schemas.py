@@ -1,6 +1,14 @@
 from datetime import date, datetime
 from typing import Annotated, Literal, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 # The four Kanban columns. Anything else would be stored but never rendered.
 ApplicationStatus = Literal["applied", "interviewing", "offer", "rejected"]
@@ -80,19 +88,18 @@ class AnalyzeRequest(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
-    """Successful analysis result."""
+    """Successful analysis result. Also the schema the model must answer in."""
     requirements: list[str]
     nice_to_haves: list[str]
-    fit_score: int
+    fit_score: int = Field(ge=0, le=100)
     fit_reasoning: str
     emphasize: list[str]
 
-
-class AnalyzeError(BaseModel):
-    """Structured error when analysis fails."""
-    error: str
-    detail: Optional[str] = None
-    raw_response: Optional[str] = None
+    @field_validator("fit_score", mode="before")
+    @classmethod
+    def round_score(cls, value):
+        # Models sometimes answer 72.5; accept it as 72 rather than failing
+        return round(value) if isinstance(value, float) else value
 
 
 # ---- Base CV ----
@@ -131,9 +138,21 @@ class TailorRequest(BaseModel):
     job_description: str = Field(min_length=20, max_length=50000)
 
 
+class TailoredExperience(BaseModel):
+    title: str
+    company: str = ""
+    bullets: list[str]
+
+
+class TailoredProject(BaseModel):
+    name: str
+    description: str = ""
+    bullets: list[str]
+
+
 class TailorResponse(BaseModel):
-    """The tailored CV result from the AI."""
+    """The tailored CV. Also the schema the model must answer in."""
     summary: str                          # 1-paragraph custom intro
     skills: list[str]                     # reordered: matching skills first
-    experience: list[dict]                # rewritten bullets
-    projects: list[dict]                  # rewritten bullets
+    experience: list[TailoredExperience]  # rewritten bullets
+    projects: list[TailoredProject]       # rewritten bullets
