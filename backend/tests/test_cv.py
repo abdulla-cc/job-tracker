@@ -280,14 +280,52 @@ class TestAnalyzeEndpoint:
         assert response.status_code == 422
 
 
-class TestCorruptCV:
-    """A CV whose JSON fields don't parse must not crash the AI endpoints."""
+class TestCVShape:
+    """CV sections are real JSON lists, validated when saved."""
 
-    BROKEN_CV = {**SAMPLE_CV, "skills": "not valid json"}
+    OBJECT_CV = {
+        **{k: v for k, v in SAMPLE_CV.items() if k not in ("education", "skills", "experience", "projects")},
+        "education": [{"school": "MMU", "degree": "BSc", "dates": "2023-2027"}],
+        "skills": ["Python", "SQL"],
+        "experience": [{"title": "Dev", "company": "Acme", "bullets": ["Built X"]}],
+        "projects": [{"name": "P", "description": "d", "bullets": ["Did Y"]}],
+    }
 
-    @pytest.mark.parametrize("endpoint", ["/analyze", "/tailor-cv"])
-    def test_corrupt_cv_returns_400_not_500(self, client, endpoint):
-        client.post("/cv", json=self.BROKEN_CV)
-        response = client.post(endpoint, json={"job_description": SAMPLE_JD})
-        assert response.status_code == 400
-        assert "re-save" in response.json()["detail"]
+    def test_accepts_real_lists_and_returns_them(self, client):
+        assert client.post("/cv", json=self.OBJECT_CV).status_code == 201
+        data = client.get("/cv").json()
+        assert data["skills"] == ["Python", "SQL"]
+        assert data["experience"][0] == {"title": "Dev", "company": "Acme", "bullets": ["Built X"]}
+
+    def test_still_accepts_json_strings_from_older_clients(self, client):
+        assert client.post("/cv", json=SAMPLE_CV).status_code == 201  # SAMPLE_CV uses JSON strings
+        assert client.get("/cv").json()["skills"] == ["Python", "FastAPI", "SQL", "Docker", "Git"]
+
+    def test_blank_form_rows_are_allowed(self, client):
+        blank = {**self.OBJECT_CV, "education": [{"school": "", "degree": "", "dates": ""}],
+                 "experience": [{"title": "", "company": "", "bullets": [""]}]}
+        assert client.post("/cv", json=blank).status_code == 201
+
+    @pytest.mark.parametrize("field,bad", [
+        ("skills", "not valid json"),
+        ("skills", {"a": 1}),
+        ("skills", [1, 2]),
+        ("experience", [{"title": "Dev", "bullets": "not a list"}]),
+        ("education", ["just a string"]),
+        ("skills", ["x"] * 101),
+        ("projects", [{"name": "P", "bullets": ["b"] * 31}]),
+    ])
+    def test_malformed_sections_are_rejected_with_422(self, client, field, bad):
+        response = client.post("/cv", json={**self.OBJECT_CV, field: bad})
+        assert response.status_code == 422
+        assert client.get("/cv").status_code == 404  # nothing was stored
+
+    def test_ai_gets_the_lists_directly(self, client):
+        client.post("/cv", json=self.OBJECT_CV)
+        with patch("ai_service.client") as mock_client:
+            mock_client.chat.completions.create.return_value = MagicMock(
+                choices=[MagicMock(message=MagicMock(content="nope"))]
+            )
+            client.post("/analyze", json={"job_description": SAMPLE_JD})
+            prompt = mock_client.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+        assert '"skills": [\n    "Python"' in prompt

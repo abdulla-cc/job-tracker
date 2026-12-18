@@ -3,6 +3,7 @@
 Each test runs migrate.py / alembic in a subprocess with its own DATABASE_URL,
 because database.py reads the URL once at import time.
 """
+import json
 import os
 import sqlite3
 import subprocess
@@ -70,3 +71,36 @@ def test_downgrade_and_upgrade_round_trip(tmp_path):
     assert alembic(["downgrade", "base"], db).returncode == 0
     assert alembic(["upgrade", "head"], db).returncode == 0
     assert version(db) == head
+
+
+def test_cv_text_columns_are_converted_to_json_without_losing_data(tmp_path):
+    db = tmp_path / "cv.db"
+    # A database at revision 0001, with one good CV and one holding unreadable data
+    assert alembic(["upgrade", "0001"], db).returncode == 0
+    with sqlite3.connect(db) as conn:
+        conn.execute("insert into user (id, email, hashed_password, created_at) values (1,'a@x.com','x','2026-01-01 00:00:00')")
+        conn.execute("insert into user (id, email, hashed_password, created_at) values (2,'b@x.com','x','2026-01-01 00:00:00')")
+        conn.execute(
+            "insert into basecv (user_id, full_name, email, education, skills, experience, projects, created_at, updated_at) "
+            "values (1, 'Good', 'a@x.com', '[{\"school\": \"MMU\"}]', '[\"Python\", \"SQL\"]', '[]', '[]', "
+            "'2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+        )
+        conn.execute(
+            "insert into basecv (user_id, full_name, email, education, skills, experience, projects, created_at, updated_at) "
+            "values (2, 'Broken', 'b@x.com', 'oops', '{\"not\": \"a list\"}', '[]', '[]', "
+            "'2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+        )
+
+    assert alembic(["upgrade", "head"], db).returncode == 0
+    with sqlite3.connect(db) as conn:
+        good = conn.execute("select education, skills from basecv where user_id=1").fetchone()
+        broken = conn.execute("select education, skills from basecv where user_id=2").fetchone()
+    assert json.loads(good[0]) == [{"school": "MMU"}] and json.loads(good[1]) == ["Python", "SQL"]
+    assert json.loads(broken[0]) == [] and json.loads(broken[1]) == []
+    assert alembic(["check"], db).returncode == 0
+
+    # Going back restores text columns holding the same data
+    assert alembic(["downgrade", "0001"], db).returncode == 0
+    with sqlite3.connect(db) as conn:
+        text = conn.execute("select skills from basecv where user_id=1").fetchone()[0]
+    assert json.loads(text) == ["Python", "SQL"]
