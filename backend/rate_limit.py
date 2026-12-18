@@ -13,16 +13,16 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from auth_utils import decode_access_token
+from auth_utils import COOKIE_NAME, decode_access_token
 
 
 def key_by_user_or_ip(request: Request) -> str:
     """Limit signed-in callers per account, everyone else per IP address."""
     header = request.headers.get("authorization", "")
-    if header.lower().startswith("bearer "):
-        user_id: Optional[int] = decode_access_token(header[7:].strip())
-        if user_id is not None:
-            return f"user:{user_id}"
+    token = header[7:].strip() if header.lower().startswith("bearer ") else request.cookies.get(COOKIE_NAME)
+    user_id: Optional[int] = decode_access_token(token) if token else None
+    if user_id is not None:
+        return f"user:{user_id}"
     return get_remote_address(request)
 
 

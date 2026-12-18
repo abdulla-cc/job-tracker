@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session, select
 
-from auth_utils import create_access_token, hash_password, verify_password
+import auth_utils
+from auth_utils import COOKIE_NAME, JWT_EXPIRE_MINUTES, create_access_token, hash_password, verify_password
 from database import get_session
-from dependencies import get_current_user
+from dependencies import find_user, get_current_user, oauth2_scheme
 from models import User
 from rate_limit import LOGIN_LIMIT, REGISTER_LIMIT, limiter
 from schemas import Token, UserCreate, UserRead
@@ -36,6 +39,7 @@ def register(request: Request, payload: UserCreate, session: Session = Depends(g
 @limiter.limit(LOGIN_LIMIT)
 def login(
     request: Request,
+    response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     session: Session = Depends(get_session),
 ):
@@ -50,8 +54,43 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token(user.id)
+    token = create_access_token(user.id, user.token_version)
+    # Browsers get the token as an httpOnly cookie that scripts cannot read, so an
+    # XSS bug can't steal it. The body copy is for API clients and Swagger /docs.
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        max_age=JWT_EXPIRE_MINUTES * 60,
+        httponly=True,
+        secure=auth_utils.COOKIE_SECURE,
+        samesite="lax",
+        path="/",
+    )
     return Token(access_token=token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: Request,
+    response: Response,
+    bearer: Optional[str] = Depends(oauth2_scheme),
+    session: Session = Depends(get_session),
+):
+    """End the session: clear the cookie and revoke every token issued so far.
+
+    Always succeeds, even with an expired or missing session, so the browser
+    can always get rid of its cookie. Signs the user out on all their devices.
+    """
+    user = find_user(request, bearer, session)
+    if user is not None:
+        user.token_version += 1
+        session.add(user)
+        session.commit()
+    response.delete_cookie(
+        COOKIE_NAME, path="/", secure=auth_utils.COOKIE_SECURE, httponly=True, samesite="lax"
+    )
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
 
 
 @router.get("/me", response_model=UserRead)
