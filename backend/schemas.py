@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime
 from typing import Annotated, Literal, Optional
 from pydantic import (
@@ -104,29 +105,69 @@ class AnalyzeResponse(BaseModel):
 
 # ---- Base CV ----
 
-class BaseCVCreate(BaseModel):
+ShortText = Annotated[str, Field(max_length=300)]
+Bullet = Annotated[str, Field(max_length=1000)]
+
+
+class EducationItem(BaseModel):
+    # Blank rows are allowed: the form always shows at least one empty row
+    school: ShortText = ""
+    degree: ShortText = ""
+    dates: ShortText = ""
+
+
+class ExperienceItem(BaseModel):
+    title: ShortText = ""
+    company: ShortText = ""
+    bullets: list[Bullet] = Field(default_factory=list, max_length=30)
+
+
+class ProjectItem(BaseModel):
+    name: ShortText = ""
+    description: Annotated[str, Field(max_length=1000)] = ""
+    bullets: list[Bullet] = Field(default_factory=list, max_length=30)
+
+
+Skills = Annotated[list[ShortText], Field(max_length=100)]
+
+
+def _parse_legacy_json(value):
+    """Older clients sent each list as a JSON string; accept that too."""
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except json.JSONDecodeError:
+            raise ValueError("must be a list (or a JSON string holding one)")
+    return value
+
+
+class BaseCVFields(BaseModel):
+    education: list[EducationItem] = Field(max_length=20)
+    skills: Skills
+    experience: list[ExperienceItem] = Field(max_length=20)
+    projects: list[ProjectItem] = Field(max_length=20)
+
+    @field_validator("education", "skills", "experience", "projects", mode="before")
+    @classmethod
+    def accept_legacy_json_strings(cls, value):
+        return _parse_legacy_json(value)
+
+
+class BaseCVCreate(BaseCVFields):
     """What the client sends to save their base CV."""
     full_name: str = Field(min_length=1, max_length=200)
     email: EmailStr
-    phone: Optional[str] = None
-    education: str = Field(min_length=10)     # JSON string
-    skills: str = Field(min_length=2)         # JSON string
-    experience: str = Field(min_length=10)    # JSON string
-    projects: str = Field(min_length=10)      # JSON string
+    phone: Optional[str] = Field(default=None, max_length=50)
 
 
-class BaseCVRead(BaseModel):
-    """What the client gets back — never exposes internal fields."""
+class BaseCVRead(BaseCVFields):
+    """What the client gets back: never exposes internal fields."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     full_name: str
     email: EmailStr
     phone: Optional[str]
-    education: str
-    skills: str
-    experience: str
-    projects: str
     created_at: datetime
     updated_at: datetime
 

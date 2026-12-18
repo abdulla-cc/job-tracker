@@ -26,28 +26,36 @@ observability.install(app)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
-# Configurable CORS origins (comma-separated, e.g. "http://localhost:5173,https://my-site.onrender.com")
-cors_origins_raw = os.getenv(
-    "CORS_ORIGINS",
-    "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000",
+DEFAULT_DEV_ORIGINS = (
+    "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000"
 )
-cors_origins = []
-for origin in cors_origins_raw.split(","):
-    origin = origin.strip()
-    if not origin:
-        continue
-    cors_origins.append(origin)
-    if not origin.startswith("http://") and not origin.startswith("https://"):
-        cors_origins.append(f"https://{origin}")
-        cors_origins.append(f"http://{origin}")
+
+
+def parse_cors_origins(raw: str) -> list[str]:
+    """Turn the comma-separated CORS_ORIGINS setting into exact origins.
+
+    A bare host (what Render's fromService gives us, e.g. "my-site.onrender.com")
+    is expanded to its https:// origin. Wildcards are not supported on purpose:
+    only the sites listed here may call the API from a browser.
+    """
+    origins = []
+    for item in raw.split(","):
+        item = item.strip().rstrip("/")
+        if not item:
+            continue
+        origins.append(item if item.startswith(("http://", "https://")) else f"https://{item}")
+    return origins
+
+
+CORS_ORIGINS = parse_cors_origins(os.getenv("CORS_ORIGINS", DEFAULT_DEV_ORIGINS))
+observability.logger.info("cors origins", extra={"fields": {"origins": CORS_ORIGINS}})
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|.*\.onrender\.com)(:\d+)?",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,  # the API uses bearer tokens, not cookies
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     expose_headers=["X-Total-Count", "X-Request-ID"],  # readable by the frontend
 )
 for router in (auth.router, applications.router, cv.router, ai.router):

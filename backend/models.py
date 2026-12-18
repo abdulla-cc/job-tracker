@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 from typing import Optional
+from sqlalchemy import JSON, Column
 from sqlmodel import SQLModel, Field, Relationship
 
 
@@ -40,10 +41,11 @@ class BaseCV(SQLModel, table=True):
     full_name: str
     email: str
     phone: Optional[str] = None
-    education: str     # JSON string: [{school, degree, dates}]
-    skills: str        # JSON string: ["Python", "FastAPI", ...]
-    experience: str    # JSON string: [{title, company, bullets: [...]}]
-    projects: str      # JSON string: [{name, description, bullets: [...]}]
+    # JSON columns; the API validates their shape (schemas.BaseCVFields)
+    education: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))    # [{school, degree, dates}]
+    skills: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))       # ["Python", ...]
+    experience: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))   # [{title, company, bullets}]
+    projects: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))     # [{name, description, bullets}]
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

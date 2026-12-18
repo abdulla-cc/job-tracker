@@ -96,16 +96,10 @@ const POPULAR_SKILLS = [
   "PyTorch"
 ];
 
-const parseJsonSafely = (str, fallback) => {
-  if (!str) return fallback;
-  try {
-    const parsed = typeof str === "string" ? JSON.parse(str) : str;
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
-  } catch (err) {
-    console.warn("Could not parse JSON field:", err);
-    return fallback;
-  }
-};
+// The API returns real lists. An empty one (a new CV, or one reset by a migration)
+// falls back to the form's starter row.
+const listOrFallback = (value, fallback) =>
+  Array.isArray(value) && value.length > 0 ? value : fallback;
 
 export default function MyCVPage() {
   const [cv, setCv] = useState(EMPTY_STRUCTURED_CV);
@@ -125,10 +119,10 @@ export default function MyCVPage() {
         full_name: data.full_name || "",
         email: data.email || "",
         phone: data.phone || "",
-        skills: parseJsonSafely(data.skills, ["Python", "FastAPI"]),
-        education: parseJsonSafely(data.education, [{ school: "", degree: "", dates: "" }]),
-        experience: parseJsonSafely(data.experience, [{ title: "", company: "", bullets: [""] }]),
-        projects: parseJsonSafely(data.projects, [{ name: "", description: "", bullets: [""] }]),
+        skills: listOrFallback(data.skills, ["Python", "FastAPI"]),
+        education: listOrFallback(data.education, [{ school: "", degree: "", dates: "" }]),
+        experience: listOrFallback(data.experience, [{ title: "", company: "", bullets: [""] }]),
+        projects: listOrFallback(data.projects, [{ name: "", description: "", bullets: [""] }]),
       });
     } catch (err) {
       if (err.status !== 404) {
@@ -161,7 +155,7 @@ export default function MyCVPage() {
     setSaving(true);
     setMessage(null);
 
-    // Prepare payload with valid JSON strings satisfying backend minimum length checks
+    // The API takes real lists; blank rows are fine, so the form always has something to send
     const cleanedSkills = cv.skills.length > 0 ? cv.skills : ["General"];
     const cleanedEducation = cv.education.length > 0 ? cv.education : [{ school: "", degree: "", dates: "" }];
     const cleanedExperience = cv.experience.length > 0 ? cv.experience : [{ title: "", company: "", bullets: [""] }];
@@ -171,10 +165,10 @@ export default function MyCVPage() {
       full_name: cv.full_name.trim(),
       email: cv.email.trim(),
       phone: cv.phone?.trim() || null,
-      skills: JSON.stringify(cleanedSkills),
-      education: JSON.stringify(cleanedEducation),
-      experience: JSON.stringify(cleanedExperience),
-      projects: JSON.stringify(cleanedProjects),
+      skills: cleanedSkills,
+      education: cleanedEducation,
+      experience: cleanedExperience,
+      projects: cleanedProjects,
     };
 
     try {
