@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 from typing import Optional
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, Integer
 from sqlmodel import SQLModel, Field, Relationship
 
 
@@ -8,6 +8,8 @@ class User(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True)
     hashed_password: str
+    # Bumped on logout: tokens carry the version they were issued under (see auth_utils)
+    token_version: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     applications: list["Application"] = Relationship(back_populates="user")

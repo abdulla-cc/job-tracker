@@ -39,13 +39,11 @@ def test_fresh_database_gets_full_schema(tmp_path):
 
 def test_pre_alembic_database_is_stamped_and_keeps_data(tmp_path):
     db = tmp_path / "legacy.db"
-    # Build the schema the way the old create_all() startup did, with a row in it
-    setup = run(
-        ["-c", "import models; from sqlmodel import SQLModel; from database import engine; "
-               "SQLModel.metadata.create_all(engine)"],
-        db,
-    )
-    assert setup.returncode == 0, setup.stderr
+    # A pre-Alembic database: exactly the baseline (0001) schema that create_all() built,
+    # but with no alembic_version table recording it
+    assert alembic(["upgrade", "0001"], db).returncode == 0
+    with sqlite3.connect(db) as conn:
+        conn.execute("drop table alembic_version")
     with sqlite3.connect(db) as conn:
         conn.execute(
             "insert into user (email, hashed_password, created_at) "
@@ -60,7 +58,7 @@ def test_pre_alembic_database_is_stamped_and_keeps_data(tmp_path):
     assert "stamping" not in second.stdout
 
     with sqlite3.connect(db) as conn:
-        assert conn.execute("select email from user").fetchall() == [("old@example.com",)]
+        assert conn.execute("select email, token_version from user").fetchall() == [("old@example.com", 0)]
     assert alembic(["check"], db).returncode == 0
 
 

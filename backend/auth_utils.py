@@ -29,23 +29,51 @@ JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "30"))
 
 if not JWT_SECRET:
     raise RuntimeError("JWT_SECRET is not set. Add it to backend/.env")
+if len(JWT_SECRET) < 32:
+    # A short secret can be brute-forced offline from any issued token
+    raise RuntimeError(
+        "JWT_SECRET must be at least 32 characters. Generate one with: "
+        'python -c "import secrets; print(secrets.token_hex(32))"'
+    )
+
+# ---- Session cookie ----
+COOKIE_NAME = "access_token"
+# Browsers only send Secure cookies over HTTPS. Set COOKIE_SECURE=false for plain-http local dev.
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() != "false"
+# Cookie-authenticated requests that change data must carry this header; a form on
+# another site cannot add it, which stops cross-site request forgery.
+CSRF_HEADER = "x-requested-with"
 
 
-def create_access_token(user_id: int) -> str:
-    """Create a signed JWT identifying the user, expiring after the configured window."""
+def create_access_token(user_id: int, token_version: int = 0) -> str:
+    """Create a signed JWT identifying the user, expiring after the configured window.
+
+    token_version ("tv") is compared with the user's current value on every
+    request, so logging out (which bumps it) revokes tokens already issued.
+    """
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
+        "tv": token_version,
         "iat": now,
         "exp": now + timedelta(minutes=JWT_EXPIRE_MINUTES),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> Optional[int]:
-    """Return the user_id from a valid token, or None if invalid/expired."""
+def decode_token_claims(token: str) -> Optional[tuple[int, int]]:
+    """Return (user_id, token_version) from a valid token, or None if invalid/expired.
+
+    Tokens issued before versions existed have no "tv" claim and count as version 0.
+    """
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        return int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        return int(payload["sub"]), int(payload.get("tv", 0))
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
+
+
+def decode_access_token(token: str) -> Optional[int]:
+    """Return just the user_id from a valid token, or None if invalid/expired."""
+    claims = decode_token_claims(token)
+    return claims[0] if claims else None
