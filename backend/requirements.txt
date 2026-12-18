@@ -13,3 +13,4 @@ python-dotenv==1.2.4
 python-multipart==0.0.36
 groq==1.7.0
 alembic==1.20.1
+slowapi==0.1.10
