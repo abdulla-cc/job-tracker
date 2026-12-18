@@ -13,6 +13,9 @@ for prefix in ("postgres://", "postgresql://"):
 
 # SQLite-specific configuration
 connect_args = {}
+if DATABASE_URL.startswith("postgresql"):
+    # Fail fast instead of hanging if the database is paused or unreachable
+    connect_args["connect_timeout"] = 10
 if DATABASE_URL.startswith("sqlite"):
     connect_args["check_same_thread"] = False
 
@@ -27,6 +30,7 @@ engine = create_engine(
     DATABASE_URL,
     echo=False,
     connect_args=connect_args,
+    pool_pre_ping=True,  # drop connections the database closed while idle
 )
 
 
