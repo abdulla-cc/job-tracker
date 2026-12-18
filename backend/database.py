@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from sqlmodel import SQLModel, create_engine, Session
+from sqlmodel import create_engine, Session
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///job_tracker.db")
 
@@ -22,15 +22,12 @@ if DATABASE_URL.startswith("sqlite"):
         parent_dir = Path(db_path).parent
         parent_dir.mkdir(parents=True, exist_ok=True)
 
+# The schema is managed by Alembic: run `python migrate.py` before starting the API.
 engine = create_engine(
     DATABASE_URL,
     echo=False,
     connect_args=connect_args,
 )
-
-
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine)
 
 
 def get_session():
