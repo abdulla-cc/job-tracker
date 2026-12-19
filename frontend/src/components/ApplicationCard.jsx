@@ -1,13 +1,14 @@
 /**
  * ApplicationCard — one card in a kanban column.
  *
- * Shows company, role, date, status badge, and a "Tailor CV" button.
+ * Shows company, role (a link to the application), date and fit score.
  * When `actions` is passed ({ onMove, onEdit, onDelete }), the "⋯" menu
- * offers Move to…, Edit and Delete. Preview cards (the new-application
- * form) pass no actions and get no menu.
+ * offers Move to…, Edit, Tailor CV and Delete. Board cards skip the status
+ * badge because the column already says it; previews (the form page, the
+ * card being dragged) pass no actions, get no menu and show the badge.
  */
 
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button as MovingBorderCard } from "@/components/ui/moving-border";
 import CardMenu from "./CardMenu";
 import { STATUSES, STATUS_LABELS } from "@/lib/statuses";
@@ -20,7 +21,7 @@ const STATUS_BEAM_COLORS = {
   rejected: "bg-[radial-gradient(#999999_35%,transparent_70%)]",
 };
 
-export default function ApplicationCard({ application, isPreview = false, actions }) {
+export default function ApplicationCard({ application, actions }) {
   const navigate = useNavigate();
   const { id, company, role, status, date_applied, analysis } = application;
 
@@ -40,6 +41,7 @@ export default function ApplicationCard({ application, isPreview = false, action
     })),
     { key: "sep", separator: true },
     { key: "edit", label: "Edit", onSelect: () => actions.onEdit(application) },
+    { key: "tailor", label: "Tailor CV", onSelect: () => navigate(`/tailor/${id}`) },
     { key: "delete", label: "Delete", danger: true, onSelect: () => actions.onDelete(application) },
   ];
 
@@ -55,7 +57,13 @@ export default function ApplicationCard({ application, isPreview = false, action
       <div className="card-header">
         <div>
           <div className="card-company">{company}</div>
-          <div className="card-role">{role}</div>
+          <div className="card-role">
+            {actions ? (
+              <Link to={`/applications/${id}/edit`} className="card-role-link">{role}</Link>
+            ) : (
+              role
+            )}
+          </div>
         </div>
         {menuItems ? (
           <CardMenu label={`Actions for ${company}, ${role}`} items={menuItems} />
@@ -71,20 +79,12 @@ export default function ApplicationCard({ application, isPreview = false, action
             Fit {analysis.fit_score}
           </span>
         )}
-        <span className={`badge badge-${status}`}>
-          {STATUS_LABELS[status] || status}
-        </span>
+        {!actions && (
+          <span className={`badge badge-${status}`}>
+            {STATUS_LABELS[status] || status}
+          </span>
+        )}
       </div>
-
-      <button
-        type="button"
-        className="card-tailor-btn"
-        onClick={() => !isPreview && navigate(`/tailor/${id}`)}
-        disabled={isPreview}
-        style={isPreview ? { opacity: 0.8, cursor: "default" } : undefined}
-      >
-        ✨ Tailor CV
-      </button>
     </MovingBorderCard>
   );
 }

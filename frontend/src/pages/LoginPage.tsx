@@ -1,8 +1,10 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { SignInCard } from "@/components/ui/sign-in-card";
+import usePageTitle from "@/hooks/usePageTitle";
 
 export default function LoginPage() {
+  usePageTitle("Sign in");
   const { login, register, startDemo, loading, error } = useAuth();
   const navigate = useNavigate();
 

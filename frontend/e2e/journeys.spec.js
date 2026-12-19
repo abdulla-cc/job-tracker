@@ -19,8 +19,16 @@ test("demo visitor can explore the board without signing up", async ({ page }) =
   await page.reload();
   await expect(column(page, "Offer").locator(".card-company", { hasText: "Northwind Labs" })).toBeVisible();
 
-  // Sign out ends the session
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  // Clicking a card body opens it
+  await card(page, "Fabrikam").locator(".card-date").click();
+  await expect(page).toHaveURL(/\/applications\/\d+\/edit$/);
+  await expect(page.getByLabel("Company *")).toHaveValue("Fabrikam");
+  await expect(page).toHaveTitle("Edit application · JobTracker");
+
+  // Sign out lives in the account menu, not the bottom nav
+  await expect(page.getByRole("button", { name: "Sign Out" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   await page.goto("/");
   await page.waitForURL(/\/login/);
@@ -67,11 +75,19 @@ test("new user: register, add, edit and delete an application, and save a CV", a
   await page.reload();
   await expect(page.locator("#cv-name")).toHaveValue("E2E Tester");
 
-  // Delete (the app asks for confirmation)
+  // Delete offers Undo; undo brings it back, a second delete sticks
   await page.goto("/");
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Actions for Globex, Staff Platform Engineer" }).click();
+  const openMenu = () => page.getByRole("button", { name: "Actions for Globex, Staff Platform Engineer" }).click();
+  await openMenu();
   await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(card(page, "Globex")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, "Globex")).toBeVisible();
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 10_000 });
+  await page.reload();
   await expect(card(page, "Globex")).toHaveCount(0);
 });
 
@@ -82,4 +98,12 @@ test("wrong password is refused with a visible message", async ({ page }) => {
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await expect(page.getByRole("alert")).toContainText("Incorrect email or password");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("unknown pages show a 404 with a way home", async ({ page }) => {
+  await page.goto("/this-page-does-not-exist");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page).toHaveTitle("Page not found · JobTracker");
+  await page.getByRole("link", { name: /back to your board/i }).click();
+  await expect(page).toHaveURL(/\/(login)?$/);
 });

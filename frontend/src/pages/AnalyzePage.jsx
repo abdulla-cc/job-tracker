@@ -11,8 +11,10 @@ import { AIAssistantCard } from "@/components/ui/ai-assistant-card";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
 import { Target, Sparkles, ListChecks } from "lucide-react";
 import "./AnalyzePage.css";
+import usePageTitle from "../hooks/usePageTitle";
 
 export default function AnalyzePage() {
+  usePageTitle("Analyze a job");
   const [jobDescription, setJobDescription] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);

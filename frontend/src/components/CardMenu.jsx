@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./CardMenu.css";
 
-export default function CardMenu({ label, items }) {
+export default function CardMenu({ label, items, trigger = "⋯", buttonClassName = "card-menu-btn" }) {
   const [position, setPosition] = useState(null); // null = closed
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
@@ -99,7 +99,7 @@ export default function CardMenu({ label, items }) {
       <button
         ref={buttonRef}
         type="button"
-        className="card-menu-btn"
+        className={buttonClassName}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -107,7 +107,7 @@ export default function CardMenu({ label, items }) {
         onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={onButtonKeyDown}
       >
-        ⋯
+        {trigger}
       </button>
 
       {open &&

@@ -52,4 +52,4 @@ Render hosts two services (`render.yaml`): the static frontend and the API. The 
 ## Testing
 
 - Backend: pytest against in-memory SQLite with a mocked Groq client, plus migration tests that run Alembic on real files.
-- Frontend: lint and build in CI.
+- Frontend: Vitest + React Testing Library unit tests, and Playwright journeys (demo, register/add/edit/undo-delete, 404) against a real API in CI.

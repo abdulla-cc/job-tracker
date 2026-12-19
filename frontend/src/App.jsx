@@ -1,18 +1,18 @@
 /**
- * App — the root component.
+ * App: the root component.
  *
- * Sets up routing:
- * - /login, /register — public pages
- * - /, /analyze, /cv, /tailor/:id, /applications/new, /applications/:id/edit — protected pages
+ * - /login, /register: public pages
+ * - every other known path: signed-in pages inside AppLayout
+ * - anything else: the 404 page
  *
- * AuthProvider wraps everything so any component can use useAuth().
- * BottomNav replaces the left sidebar with a fixed bottom navigation bar.
+ * AuthProvider wraps everything so any component can use useAuth(), and
+ * ErrorBoundary turns a crashing page into a friendly screen.
  */
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
-import ProtectedRoute from "./components/ProtectedRoute";
-import BottomNav from "./components/BottomNav";
+import ErrorBoundary from "./components/ErrorBoundary";
+import AppLayout from "./components/AppLayout";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import BoardPage from "./pages/BoardPage";
@@ -20,99 +20,32 @@ import AnalyzePage from "./pages/AnalyzePage";
 import MyCVPage from "./pages/MyCVPage";
 import TailorPage from "./pages/TailorPage";
 import ApplicationFormPage from "./pages/ApplicationFormPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import "./App.css";
+
+const signedIn = (page) => <AppLayout>{page}</AppLayout>;
 
 function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
 
-          {/* Protected routes with bottom nav layout */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <div className="app-layout">
-                  <main className="app-main">
-                    <BoardPage />
-                  </main>
-                  <BottomNav />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/analyze"
-            element={
-              <ProtectedRoute>
-                <div className="app-layout">
-                  <main className="app-main">
-                    <AnalyzePage />
-                  </main>
-                  <BottomNav />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/cv"
-            element={
-              <ProtectedRoute>
-                <div className="app-layout">
-                  <main className="app-main">
-                    <MyCVPage />
-                  </main>
-                  <BottomNav />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/tailor/:id"
-            element={
-              <ProtectedRoute>
-                <div className="app-layout">
-                  <main className="app-main">
-                    <TailorPage />
-                  </main>
-                  <BottomNav />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/applications/new"
-            element={
-              <ProtectedRoute>
-                <div className="app-layout">
-                  <main className="app-main">
-                    <ApplicationFormPage />
-                  </main>
-                  <BottomNav />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/applications/:id/edit"
-            element={
-              <ProtectedRoute>
-                <div className="app-layout">
-                  <main className="app-main">
-                    <ApplicationFormPage />
-                  </main>
-                  <BottomNav />
-                </div>
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="/" element={signedIn(<BoardPage />)} />
+            <Route path="/analyze" element={signedIn(<AnalyzePage />)} />
+            <Route path="/cv" element={signedIn(<MyCVPage />)} />
+            <Route path="/tailor/:id" element={signedIn(<TailorPage />)} />
+            <Route path="/applications/new" element={signedIn(<ApplicationFormPage />)} />
+            <Route path="/applications/:id/edit" element={signedIn(<ApplicationFormPage />)} />
+
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

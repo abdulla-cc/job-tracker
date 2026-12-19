@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import "./MyCVPage.css";
+import usePageTitle from "../hooks/usePageTitle";
 
 const EMPTY_STRUCTURED_CV = {
   full_name: "",
@@ -102,6 +103,7 @@ const listOrFallback = (value, fallback) =>
   Array.isArray(value) && value.length > 0 ? value : fallback;
 
 export default function MyCVPage() {
+  usePageTitle("My CV");
   const [cv, setCv] = useState(EMPTY_STRUCTURED_CV);
   const [skillInput, setSkillInput] = useState("");
   const [loading, setLoading] = useState(true);

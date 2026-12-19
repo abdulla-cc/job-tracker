@@ -9,8 +9,10 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import "./TailorPage.css";
+import usePageTitle from "../hooks/usePageTitle";
 
 export default function TailorPage() {
+  usePageTitle("Tailor CV");
   const { id } = useParams();
   const navigate = useNavigate();
   const [application, setApplication] = useState(null);

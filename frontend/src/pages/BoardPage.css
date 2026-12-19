@@ -172,3 +172,35 @@
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.15);
   border-radius: var(--radius-lg);
 }
+
+/* Undo toast after deleting a card (sits above the bottom nav) */
+.undo-toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  z-index: 60;
+}
+.undo-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4, 1rem);
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem 1rem;
+  background: #1a1a1a;
+  color: #fff;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  font-size: var(--font-size-sm);
+}
+.undo-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-toast button {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: #f0c89c;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+.undo-toast button:focus-visible { outline: 2px solid #f0c89c; border-radius: 4px; }

@@ -1,5 +1,6 @@
 /* App layout — main content + fixed bottom nav */
 .app-layout {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -7,6 +8,7 @@
 
 .app-main {
   flex: 1;
+  padding-top: 2.5rem; /* room for the account menu (top right) */
   padding-bottom: 6.5rem; /* space for the enlarged fixed bottom nav */
   min-height: 100vh;
 }

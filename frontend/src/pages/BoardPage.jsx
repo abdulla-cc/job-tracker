@@ -7,7 +7,7 @@
  * the change, so a slow or sleeping API never makes the board feel stuck.
  */
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useReducedMotion } from "framer-motion";
 import {
@@ -29,6 +29,7 @@ import EmptyPipelineHero from "../components/EmptyPipelineHero";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
 import { STATUSES, STATUS_LABELS, STATUS_VALUES } from "@/lib/statuses";
 import "./BoardPage.css";
+import usePageTitle from "../hooks/usePageTitle";
 
 // ---- Drag-and-drop configuration (module scope: stable across renders) ----
 
@@ -121,7 +122,7 @@ function BoardColumn({ column, count, children }) {
   );
 }
 
-function DraggableCard({ application, actions }) {
+function DraggableCard({ application, actions, onOpen }) {
   const title = `${application.company}, ${application.role}`;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: application.id,
@@ -137,6 +138,9 @@ function DraggableCard({ application, actions }) {
       {...attributes}
       {...listeners}
       aria-label={`${title}. ${STATUS_LABELS[application.status]}.`}
+      // A click on the card body opens it, like Trello. Keyboard users get the
+      // role link inside; dnd-kit only reports a click when there was no drag.
+      onClick={(event) => !isInteractive(event.target) && onOpen(application)}
     >
       <ApplicationCard application={application} actions={actions} />
     </div>
@@ -144,8 +148,10 @@ function DraggableCard({ application, actions }) {
 }
 
 const BOARD_LIMIT = 500; // API maximum per request
+const UNDO_MS = 6000;
 
 export default function BoardPage() {
+  usePageTitle("Board");
   const navigate = useNavigate();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -200,23 +206,59 @@ export default function BoardPage() {
     }
   };
 
-  /** Optimistic delete; restores the card if the server refuses. */
-  const deleteApplication = async (application) => {
-    const confirmed = window.confirm(
-      `Delete ${application.company} – ${application.role}? This can't be undone.`
-    );
-    if (!confirmed) return;
-    setError(null);
-    setApplications((apps) => apps.filter((a) => a.id !== application.id));
+  // Delete with undo, like Gmail and Trello: the card leaves the board at once
+  // and the server delete happens after UNDO_MS unless "Undo" is pressed.
+  const [pendingDelete, setPendingDelete] = useState(null); // { application, timer }
+  const pendingRef = useRef(null);
+  pendingRef.current = pendingDelete;
 
+  const commitDelete = async (application) => {
     try {
-      await api(`/applications/${application.id}`, { method: "DELETE" });
+      await api(`/applications/${application.id}`, { method: "DELETE", keepalive: true });
     } catch (err) {
       if (err.status === 404) return; // already gone on the server
       setApplications((apps) => [...apps, application].sort((a, b) => a.id - b.id));
       setError(`Couldn't delete ${application.company}: ${err.message}`);
     }
   };
+
+  const flushPendingDelete = () => {
+    const pending = pendingRef.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingRef.current = null;
+    setPendingDelete(null);
+    commitDelete(pending.application);
+  };
+
+  const deleteApplication = (application) => {
+    flushPendingDelete(); // only one undo at a time; the previous delete goes ahead
+    setError(null);
+    setApplications((apps) => apps.filter((a) => a.id !== application.id));
+    const timer = setTimeout(flushPendingDelete, UNDO_MS);
+    const pending = { application, timer };
+    pendingRef.current = pending;
+    setPendingDelete(pending);
+  };
+
+  const undoDelete = () => {
+    const pending = pendingRef.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingRef.current = null;
+    setPendingDelete(null);
+    setApplications((apps) => [...apps, pending.application].sort((a, b) => a.id - b.id));
+  };
+
+  // Leaving the page (or closing the tab) completes a pending delete
+  useEffect(() => {
+    window.addEventListener("pagehide", flushPendingDelete);
+    return () => {
+      window.removeEventListener("pagehide", flushPendingDelete);
+      flushPendingDelete();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const actions = {
     onMove: moveApplication,
@@ -320,7 +362,7 @@ export default function BoardPage() {
                     <div className="column-empty">{search ? "No matches" : "No applications"}</div>
                   ) : (
                     cards.map((app) => (
-                      <DraggableCard key={app.id} application={app} actions={actions} />
+                      <DraggableCard key={app.id} application={app} actions={actions} onOpen={actions.onEdit} />
                     ))
                   )}
                 </BoardColumn>
@@ -331,12 +373,25 @@ export default function BoardPage() {
           <DragOverlay dropAnimation={reduceMotion ? null : undefined}>
             {activeApplication ? (
               <div className="drag-overlay-card">
-                <ApplicationCard application={activeApplication} isPreview />
+                <ApplicationCard application={activeApplication} />
               </div>
             ) : null}
           </DragOverlay>
         </DndContext>
       )}
+
+      <div className="undo-toast-region" role="status" aria-live="polite">
+        {pendingDelete && (
+          <div className="undo-toast">
+            <span>
+              Deleted {pendingDelete.application.company} – {pendingDelete.application.role}
+            </span>
+            <button type="button" onClick={undoDelete}>
+              Undo
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

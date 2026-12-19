@@ -6,14 +6,12 @@
  */
 
 import { useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import { Home, Search, PlusCircle, FileText, LogOut } from "lucide-react";
+import { Home, Search, PlusCircle, FileText } from "lucide-react";
 import { LimelightNav } from "./ui/limelight-nav";
 
 const ROUTES = ["/", "/analyze", "/applications/new", "/cv"];
 
 export default function BottomNav() {
-  const { logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -28,7 +26,6 @@ export default function BottomNav() {
     { id: "analyze", icon: <Search />, label: "Analyze Job Description", onClick: () => navigate("/analyze") },
     { id: "new", icon: <PlusCircle />, label: "Add Application", onClick: () => navigate("/applications/new") },
     { id: "cv", icon: <FileText />, label: "My CV", onClick: () => navigate("/cv") },
-    { id: "logout", icon: <LogOut />, label: "Sign Out", onClick: logout },
   ];
 
   return (

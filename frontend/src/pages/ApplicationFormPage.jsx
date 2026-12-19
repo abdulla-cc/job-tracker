@@ -16,6 +16,7 @@ import FitAnalysis from "../components/FitAnalysis";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
 import { Eye, Sparkles, Lightbulb, Clock, UserCheck } from "lucide-react";
 import "./ApplicationFormPage.css";
+import usePageTitle from "../hooks/usePageTitle";
 
 const EMPTY_FORM = {
   company: "",
@@ -31,6 +32,7 @@ export default function ApplicationFormPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = Boolean(id);
+  usePageTitle(id ? "Edit application" : "New application");
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -249,7 +251,7 @@ export default function ApplicationFormPage() {
             </p>
 
             <div className="preview-card-wrapper">
-              <ApplicationCard application={previewData} isPreview={true} />
+              <ApplicationCard application={previewData} />
             </div>
 
             {isEdit && saved && (

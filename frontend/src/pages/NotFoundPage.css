@@ -1,0 +1,17 @@
+/* Shared by the 404 page and the error fallback */
+.status-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6, 2rem);
+  text-align: center;
+  background: var(--page-bg);
+  color: var(--text-primary);
+}
+.status-page h1 { font-size: 1.75rem; font-weight: var(--font-weight-semibold); }
+.status-page p { color: var(--text-secondary); max-width: 32rem; }
+.status-page-code { font-size: 3rem; font-weight: 700; color: var(--accent-brown) !important; line-height: 1; }
+.status-page-ref { font-size: var(--font-size-xs); color: var(--text-muted) !important; }
