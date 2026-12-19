@@ -5,11 +5,11 @@
  * If they are, render the child component.
  */
 
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProtectedRoute({ children }) {
-  const { isAuthenticated, initializing } = useAuth();
+  const { isAuthenticated, initializing, user, logout } = useAuth();
 
   // Still asking the server whether the session cookie is valid
   if (initializing) {
@@ -22,6 +22,18 @@ export default function ProtectedRoute({ children }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (user?.is_demo) {
+    return (
+      <>
+        <div role="note" className="demo-banner">
+          You're in a demo with sample data. It resets after a day, and AI features are off.{" "}
+          <Link to="/login" onClick={logout}>Create a free account</Link>
+        </div>
+        {children}
+      </>
+    );
   }
 
   return children;

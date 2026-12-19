@@ -7,11 +7,12 @@ interface SignInCardProps {
   mode?: "login" | "register";
   onLogin: (email: string, password: string) => Promise<void>;
   onRegister: (email: string, password: string) => Promise<void>;
+  onDemo?: () => Promise<void>;
   loading?: boolean;
   error?: string | null;
 }
 
-export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, loading = false, error = null }: SignInCardProps) {
+export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, onDemo, loading = false, error = null }: SignInCardProps) {
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -338,6 +339,27 @@ export function SignInCard({ mode: initialMode = "login", onLogin, onRegister, l
                   </>
                 )}
               </motion.p>
+
+              {/* ── Demo: a throwaway pre-filled account, no sign-up needed ── */}
+              {onDemo && (
+                <div style={{ textAlign: 'center', marginTop: '0.75rem' }}>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={async () => {
+                      setIsSubmitting(true);
+                      try { await onDemo(); } catch { /* shown by AuthContext */ } finally { setIsSubmitting(false); }
+                    }}
+                    style={{
+                      width: '100%', height: '2.5rem', borderRadius: '0.5rem', cursor: submitting ? 'default' : 'pointer',
+                      background: 'transparent', border: '1px dashed #8B5E3C', color: '#8B5E3C',
+                      fontWeight: 600, fontSize: '0.85rem',
+                    }}
+                  >
+                    Try the demo (no sign-up)
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         </motion.div>

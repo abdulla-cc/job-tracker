@@ -32,3 +32,16 @@
   box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05);
   color: #ffffff !important;
 }
+
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+  background: #f4e9dd;
+  color: #5b3a1f;
+  border-bottom: 1px solid rgba(139, 94, 60, 0.25);
+}
+.demo-banner a { font-weight: 600; text-decoration: underline; }

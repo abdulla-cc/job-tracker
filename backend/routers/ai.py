@@ -3,7 +3,7 @@ from sqlmodel import Session
 
 import ai_service
 from database import get_session
-from dependencies import get_current_user
+from dependencies import get_ai_user
 from models import User
 from rate_limit import AI_LIMIT, key_by_user_or_ip, limiter
 from schemas import AnalyzeRequest, AnalyzeResponse, TailorRequest, TailorResponse
@@ -32,7 +32,7 @@ def raise_for_ai_error(result: dict, action: str) -> None:
 def analyze_job_description(
     request: Request,
     payload: AnalyzeRequest,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_ai_user),
     session: Session = Depends(get_session),
 ):
     """Analyze a job description against the logged-in user's saved CV."""
@@ -47,7 +47,7 @@ def analyze_job_description(
 def tailor_cv_endpoint(
     request: Request,
     payload: TailorRequest,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_ai_user),
     session: Session = Depends(get_session),
 ):
     """Rewrite the user's saved CV for a specific job description."""

@@ -7,7 +7,7 @@ from sqlmodel import Session
 import ai_service
 
 from database import get_session
-from dependencies import get_current_user
+from dependencies import get_ai_user, get_current_user
 from models import Application, User
 from rate_limit import AI_LIMIT, key_by_user_or_ip, limiter
 from routers.ai import raise_for_ai_error
@@ -98,7 +98,7 @@ def update_application(
 def analyze_application(
     request: Request,
     application_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_ai_user),
     session: Session = Depends(get_session),
 ):
     """Analyze this application's saved job description against the user's CV

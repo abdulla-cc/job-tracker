@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from typing import Optional
-from sqlalchemy import JSON, Column, Integer
+import sqlalchemy as sa
+from sqlalchemy import JSON, Boolean, Column, Integer
 from sqlmodel import SQLModel, Field, Relationship
 
 
@@ -10,6 +11,8 @@ class User(SQLModel, table=True):
     hashed_password: str
     # Bumped on logout: tokens carry the version they were issued under (see auth_utils)
     token_version: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    # Throwaway "Try the demo" accounts: pre-filled, deleted after a day, no AI access
+    is_demo: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, server_default=sa.false()))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     applications: list["Application"] = Relationship(back_populates="user")

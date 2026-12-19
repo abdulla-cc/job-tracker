@@ -9,10 +9,27 @@ from auth_utils import COOKIE_NAME, JWT_EXPIRE_MINUTES, create_access_token, has
 from database import get_session
 from dependencies import find_user, get_current_user, oauth2_scheme
 from models import User
-from rate_limit import LOGIN_LIMIT, REGISTER_LIMIT, limiter
+from rate_limit import DEMO_LIMIT, LOGIN_LIMIT, REGISTER_LIMIT, limiter
 from schemas import Token, UserCreate, UserRead
+from services.demo import create_demo_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def start_session(response: Response, user: User) -> Token:
+    token = create_access_token(user.id, user.token_version)
+    # Browsers get the token as an httpOnly cookie that scripts cannot read, so an
+    # XSS bug can't steal it. The body copy is for API clients and Swagger /docs.
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        max_age=JWT_EXPIRE_MINUTES * 60,
+        httponly=True,
+        secure=auth_utils.COOKIE_SECURE,
+        samesite="lax",
+        path="/",
+    )
+    return Token(access_token=token)
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
@@ -54,19 +71,14 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token(user.id, user.token_version)
-    # Browsers get the token as an httpOnly cookie that scripts cannot read, so an
-    # XSS bug can't steal it. The body copy is for API clients and Swagger /docs.
-    response.set_cookie(
-        COOKIE_NAME,
-        token,
-        max_age=JWT_EXPIRE_MINUTES * 60,
-        httponly=True,
-        secure=auth_utils.COOKIE_SECURE,
-        samesite="lax",
-        path="/",
-    )
-    return Token(access_token=token)
+    return start_session(response, user)
+
+
+@router.post("/demo", response_model=Token, status_code=status.HTTP_201_CREATED)
+@limiter.limit(DEMO_LIMIT)
+def start_demo(request: Request, response: Response, session: Session = Depends(get_session)):
+    """Create a throwaway pre-filled account and sign in as it."""
+    return start_session(response, create_demo_user(session))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

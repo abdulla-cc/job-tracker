@@ -61,3 +61,14 @@ def get_current_user(
     if user is None:
         raise unauthorized()
     return user
+
+
+def get_ai_user(user: User = Depends(get_current_user)) -> User:
+    """Like get_current_user, but refuses demo accounts: anyone can create one
+    with a click, so letting them spend AI quota would defeat the per-account limit."""
+    if user.is_demo:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="AI features are turned off in the demo. Create a free account to use them.",
+        )
+    return user

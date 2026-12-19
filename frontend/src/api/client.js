@@ -147,6 +147,14 @@ export async function register(email, password) {
   return data;
 }
 
+/** Start a throwaway, pre-filled demo account (the server sets the cookie). */
+export async function demoLogin() {
+  const response = await request("/auth/demo", { method: "POST", headers: CSRF_HEADERS });
+  const data = await readBody(response);
+  if (!response.ok) throw new Error(errorMessage(response, data, "Could not start the demo"));
+  return data;
+}
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**

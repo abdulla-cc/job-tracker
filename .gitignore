@@ -21,3 +21,11 @@ Thumbs.db
 # Local AI assistant context
 CLAUDE.md
 .freebuff/
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+.coverage
+coverage.json
+*-coverage.txt

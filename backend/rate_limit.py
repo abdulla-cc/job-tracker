@@ -35,6 +35,8 @@ limiter = Limiter(
 # Login: stops password guessing. Register: stops mass account creation.
 LOGIN_LIMIT = "10/minute"
 REGISTER_LIMIT = "10/hour"
+# Each demo click creates an account, so cap it like registration.
+DEMO_LIMIT = "10/hour"
 # AI calls cost real quota, so each account gets a small budget.
 AI_LIMIT = "10/minute;100/day"
 

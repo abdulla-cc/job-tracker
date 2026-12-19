@@ -1,10 +1,14 @@
 # Job Application Tracker
 
 [![CI](https://github.com/abdulla-cc/job-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulla-cc/job-tracker/actions/workflows/ci.yml)
+![backend coverage](https://raw.githubusercontent.com/abdulla-cc/job-tracker/badges/backend-coverage.svg)
+![frontend coverage](https://raw.githubusercontent.com/abdulla-cc/job-tracker/badges/frontend-coverage.svg)
 
 A full-stack, AI-powered app for tracking job applications and tailoring CVs. Built while job-hunting as a final-year CS (AI) student. 
 
-**Status:** All Phases (1 through 5) complete! The app features a fully working React frontend, secure FastAPI backend, Groq-powered AI analysis, and complete Docker containerization with Render deployment automation.
+**Try it without signing up:** open the live app and click **Try the demo**. You get a throwaway account pre-filled with sample applications (deleted after a day; AI features are off in demo mode to protect the free API quota).
+
+**Design docs:** [Architecture](docs/ARCHITECTURE.md) · [Decision records](docs/adr) · [Postmortem: database expiry](docs/postmortems/2026-12-database-expiry.md)
 
 ## 🔗 Live Links
 
@@ -122,3 +126,13 @@ The suite covers CRUD, input validation, authentication, per-user data isolation
 - [x] Phase 3 — AI job-description analysis (Groq integration)
 - [x] Phase 4 — React frontend (Tailwind v4, Kanban board, AI cards)
 - [x] Phase 5 — Docker + deployment (Multi-stage Dockerfiles, Compose, Render Blueprint)
+
+## Testing
+
+| Layer | Tool | Command |
+|---|---|---|
+| Backend (API, AI service with mocked Groq, migrations) | pytest + pytest-cov | `cd backend && pytest --cov` |
+| Frontend units/components | Vitest + React Testing Library | `cd frontend && npm run test:coverage` |
+| End-to-end (real browser, real API) | Playwright | `cd frontend && npm run build && npm run e2e` (needs the API on :8000 and `npm run preview` on :4173) |
+
+CI runs all three on every push. The coverage badges are regenerated on `main` by the `badges` job and read from the `badges` branch. Frontend coverage counts only what the Vitest unit tests execute; the pages are exercised by the Playwright tests, which are not included in that number.

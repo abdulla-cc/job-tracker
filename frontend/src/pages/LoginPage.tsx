@@ -3,7 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SignInCard } from "@/components/ui/sign-in-card";
 
 export default function LoginPage() {
-  const { login, register, loading, error } = useAuth();
+  const { login, register, startDemo, loading, error } = useAuth();
   const navigate = useNavigate();
 
   const handleLogin = async (email: string, password: string) => {
@@ -16,11 +16,17 @@ export default function LoginPage() {
     navigate("/");
   };
 
+  const handleDemo = async () => {
+    await startDemo();
+    navigate("/");
+  };
+
   return (
     <SignInCard
       mode="login"
       onLogin={handleLogin}
       onRegister={handleRegister}
+      onDemo={handleDemo}
       loading={loading}
       error={error}
     />

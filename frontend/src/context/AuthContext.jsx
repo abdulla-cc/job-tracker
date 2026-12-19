@@ -10,6 +10,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import {
   login as apiLogin,
   register as apiRegister,
+  demoLogin,
   fetchSession,
   logoutRequest,
 } from "../api/client";
@@ -70,6 +71,22 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const startDemo = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await demoLogin();
+      const current = await fetchSession();
+      if (!current) throw new Error("The demo could not be started. Please try again.");
+      setUser(current);
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const logout = async () => {
     await logoutRequest();
     setUser(null);
@@ -84,6 +101,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: !!user,
     login,
     register,
+    startDemo,
     logout,
   };
 
