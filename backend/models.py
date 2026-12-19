@@ -27,6 +27,11 @@ class Application(SQLModel, table=True):
     date_applied: date = Field(default_factory=date.today)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+    # Last AI fit analysis of job_description (an AnalyzeResponse as JSON). Stored so it
+    # is paid for once, not on every view; cleared when the description changes.
+    analysis: Optional[dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    analyzed_at: Optional[datetime] = None
+
     user_id: Optional[int] = Field(default=None, foreign_key="user.id")
     user: Optional[User] = Relationship(back_populates="applications")
 

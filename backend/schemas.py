@@ -50,6 +50,27 @@ class ApplicationUpdate(BaseModel):
         return self
 
 
+class AnalyzeResponse(BaseModel):
+    """Successful analysis result. Also the schema the model must answer in."""
+    requirements: list[str]
+    nice_to_haves: list[str]
+    fit_score: int = Field(ge=0, le=100)
+    fit_reasoning: str
+    emphasize: list[str]
+
+    @field_validator("fit_score", mode="before")
+    @classmethod
+    def round_score(cls, value):
+        # Models sometimes answer 72.5; accept it as 72 rather than failing
+        return round(value) if isinstance(value, float) else value
+
+
+# ---- Base CV ----
+
+ShortText = Annotated[str, Field(max_length=300)]
+Bullet = Annotated[str, Field(max_length=1000)]
+
+
 class ApplicationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -62,6 +83,8 @@ class ApplicationRead(BaseModel):
     job_description: Optional[str]
     date_applied: date
     created_at: datetime
+    analysis: Optional[AnalyzeResponse] = None
+    analyzed_at: Optional[datetime] = None
 
 
 class UserCreate(BaseModel):
@@ -86,27 +109,6 @@ class Token(BaseModel):
 class AnalyzeRequest(BaseModel):
     """What the frontend sends: just the raw job-description text."""
     job_description: str = Field(min_length=20, max_length=50000)
-
-
-class AnalyzeResponse(BaseModel):
-    """Successful analysis result. Also the schema the model must answer in."""
-    requirements: list[str]
-    nice_to_haves: list[str]
-    fit_score: int = Field(ge=0, le=100)
-    fit_reasoning: str
-    emphasize: list[str]
-
-    @field_validator("fit_score", mode="before")
-    @classmethod
-    def round_score(cls, value):
-        # Models sometimes answer 72.5; accept it as 72 rather than failing
-        return round(value) if isinstance(value, float) else value
-
-
-# ---- Base CV ----
-
-ShortText = Annotated[str, Field(max_length=300)]
-Bullet = Annotated[str, Field(max_length=1000)]
 
 
 class EducationItem(BaseModel):

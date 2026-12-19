@@ -12,6 +12,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { STATUSES } from "@/lib/statuses";
 import ApplicationCard from "../components/ApplicationCard";
+import FitAnalysis from "../components/FitAnalysis";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
 import { Eye, Sparkles, Lightbulb, Clock, UserCheck } from "lucide-react";
 import "./ApplicationFormPage.css";
@@ -34,6 +35,7 @@ export default function ApplicationFormPage() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(null); // the application as stored on the server (edit mode)
 
   // Edit mode: load the application and fill the form (API nulls -> "")
   useEffect(() => {
@@ -41,6 +43,7 @@ export default function ApplicationFormPage() {
     const loadApplication = async () => {
       try {
         const app = await api(`/applications/${id}`);
+        setSaved(app);
         setForm(
           Object.fromEntries(Object.keys(EMPTY_FORM).map((key) => [key, app[key] ?? ""]))
         );
@@ -95,6 +98,7 @@ export default function ApplicationFormPage() {
     role: form.role.trim() || "Senior Software Engineer",
     status: form.status,
     date_applied: form.date_applied || new Date().toISOString().split("T")[0],
+    analysis: saved?.analysis ?? null,
   };
 
   if (loading) {
@@ -247,6 +251,10 @@ export default function ApplicationFormPage() {
             <div className="preview-card-wrapper">
               <ApplicationCard application={previewData} isPreview={true} />
             </div>
+
+            {isEdit && saved && (
+              <FitAnalysis application={saved} jobDescription={form.job_description} onUpdated={setSaved} />
+            )}
 
             {/* AI Tailoring Readiness Status Box */}
             <div className="preview-features-box">

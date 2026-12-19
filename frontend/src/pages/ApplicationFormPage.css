@@ -275,3 +275,20 @@
   line-height: 1.35;
   margin: 0;
 }
+
+/* AI fit analysis (edit page) */
+.fit-analysis {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color, rgba(139, 94, 60, 0.2));
+  border-radius: var(--radius-md, 0.75rem);
+  padding: var(--space-3);
+  margin-top: var(--space-3);
+}
+.fit-analysis-title { font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); margin-bottom: var(--space-2); }
+.fit-analysis-result { font-size: var(--font-size-sm); margin-bottom: var(--space-2); }
+.fit-analysis-result h3 { font-weight: var(--font-weight-semibold); margin: var(--space-2) 0 4px; }
+.fit-analysis-result ul { padding-left: 1.1rem; list-style: disc; }
+.fit-analysis-score strong { font-size: 1.75rem; color: #8B5E3C; }
+.fit-analysis-score span, .fit-analysis-when, .fit-analysis-hint { color: var(--text-muted); font-size: var(--font-size-xs); }
+.fit-analysis-hint, .fit-analysis-error { margin-bottom: var(--space-2); }
+.fit-analysis-error { color: #b3392b; font-size: var(--font-size-sm); }

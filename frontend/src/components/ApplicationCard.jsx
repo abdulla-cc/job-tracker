@@ -22,7 +22,7 @@ const STATUS_BEAM_COLORS = {
 
 export default function ApplicationCard({ application, isPreview = false, actions }) {
   const navigate = useNavigate();
-  const { id, company, role, status, date_applied } = application;
+  const { id, company, role, status, date_applied, analysis } = application;
 
   // date_applied is a plain date ("2026-12-17"). new Date() would parse it
   // as UTC midnight, showing the previous day in timezones behind UTC.
@@ -66,6 +66,11 @@ export default function ApplicationCard({ application, isPreview = false, action
 
       <div className="card-meta">
         <span className="card-date">📅 {formattedDate}</span>
+        {analysis && (
+          <span className="card-fit" title={analysis.fit_reasoning}>
+            Fit {analysis.fit_score}
+          </span>
+        )}
         <span className={`badge badge-${status}`}>
           {STATUS_LABELS[status] || status}
         </span>

@@ -1,16 +1,23 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlmodel import Session
+
+import ai_service
 
 from database import get_session
 from dependencies import get_current_user
 from models import Application, User
-from schemas import ApplicationCreate, ApplicationRead, ApplicationStatus, ApplicationUpdate
+from rate_limit import AI_LIMIT, key_by_user_or_ip, limiter
+from routers.ai import raise_for_ai_error
+from services.cv import load_cv_for_ai
+from schemas import AnalyzeResponse, ApplicationCreate, ApplicationRead, ApplicationStatus, ApplicationUpdate
 from services.applications import get_application_or_404, search_applications
 
 router = APIRouter(prefix="/applications", tags=["applications"])
+
+MIN_JD_LENGTH = 20  # same floor as AnalyzeRequest
 
 
 @router.post("", response_model=ApplicationRead, status_code=status.HTTP_201_CREATED)
@@ -72,8 +79,43 @@ def update_application(
     session: Session = Depends(get_session),
 ):
     application = get_application_or_404(application_id, user, session)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    before_jd = application.job_description
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         setattr(application, field, value)
+    if "job_description" in changes and changes["job_description"] != before_jd:
+        # The stored analysis described the old text
+        application.analysis = None
+        application.analyzed_at = None
+    session.add(application)
+    session.commit()
+    session.refresh(application)
+    return application
+
+
+@router.post("/{application_id}/analysis", response_model=ApplicationRead)
+@limiter.limit(AI_LIMIT, key_func=key_by_user_or_ip)
+def analyze_application(
+    request: Request,
+    application_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Analyze this application's saved job description against the user's CV
+    and store the result on the application."""
+    application = get_application_or_404(application_id, user, session)
+    description = (application.job_description or "").strip()
+    if len(description) < MIN_JD_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Add a job description (at least 20 characters) before analyzing.",
+        )
+    cv = load_cv_for_ai(session, user)
+    result = ai_service.analyze(description, cv)
+    raise_for_ai_error(result, "analysis")
+
+    application.analysis = AnalyzeResponse.model_validate(result).model_dump()
+    application.analyzed_at = datetime.now(timezone.utc)
     session.add(application)
     session.commit()
     session.refresh(application)

@@ -79,3 +79,12 @@
   border-color: var(--accent-brown);
   background: rgba(139, 94, 60, 0.05);
 }
+
+.card-fit {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: #8B5E3C;
+  background: rgba(139, 94, 60, 0.1);
+  padding: 2px 8px;
+  border-radius: 999px;
+}

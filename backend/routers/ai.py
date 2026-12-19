@@ -12,7 +12,7 @@ from services.cv import load_cv_for_ai
 router = APIRouter(tags=["ai"])
 
 
-def _raise_for_ai_error(result: dict, action: str) -> None:
+def raise_for_ai_error(result: dict, action: str) -> None:
     """Map ai_service error results to HTTP errors without leaking details."""
     if "error" not in result:
         return
@@ -38,7 +38,7 @@ def analyze_job_description(
     """Analyze a job description against the logged-in user's saved CV."""
     cv = load_cv_for_ai(session, user)
     result = ai_service.analyze(payload.job_description, cv)
-    _raise_for_ai_error(result, "analysis")
+    raise_for_ai_error(result, "analysis")
     return result
 
 
@@ -53,5 +53,5 @@ def tailor_cv_endpoint(
     """Rewrite the user's saved CV for a specific job description."""
     cv = load_cv_for_ai(session, user)
     result = ai_service.tailor_cv(cv, payload.job_description)
-    _raise_for_ai_error(result, "tailoring")
+    raise_for_ai_error(result, "tailoring")
     return result
